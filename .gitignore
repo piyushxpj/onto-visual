@@ -1,0 +1,5 @@
+node_modules/
+dist/
+dist-dots/
+*.timestamp-*.mjs
+.DS_Store

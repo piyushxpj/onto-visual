@@ -1,0 +1,155 @@
+/* ==========================================================================
+   AGENTIC DESIGN SYSTEM: tokens used by Fluid nodes and Dot field
+   Source of truth: github.com/Pjainss08/agentic-ui  app/globals.css (Figma v1.1/1.2)
+   Copied, not reinvented. Change values there first, then mirror them here.
+   ========================================================================== */
+
+/* Departure Mono (OFL), the system's label face, shipped with the app */
+@font-face {
+  font-family: "Departure Mono";
+  src: url("./fonts/DepartureMono-Regular.otf") format("opentype");
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+
+  /* 1. Colour */
+  --color-bg-primary: #ffffff;
+  --color-bg-secondary: #f7f7f7;
+  --color-bg-tertiary: #e0e0e0;
+  --color-content-primary: #191919;
+  --color-content-secondary: #616161;
+  --color-content-disabled: #e0e0e0;
+  --color-content-icon: #8f8f8f;
+  --color-border-subtle: #e5e5e5;
+  --color-border-medium: #8f8f8f;
+  --color-border-strong: #000000;
+  --color-hover-overlay: rgba(0, 0, 0, 0.06);
+  --color-focus-ring: rgba(9, 104, 246, 0.5);
+  --color-focus: #0968f6;
+  --color-button-primary: #000000;
+  --color-content-on-primary: #ffffff;
+  --color-danger: #dc2626;
+  --color-danger-hover: #b91c1c;
+  --color-badge-bg-green: #e0fae0;
+  --color-badge-label-green: #1b561a;
+  --shadow-inset-bottom: inset 0px -1px 0px 0px rgba(0, 0, 0, 0.1);
+
+  /* 2. Type. New York is Apple's serif: ui-serif reaches it on Apple devices
+     without shipping the file; Iowan / Georgia stand in elsewhere. */
+  --font-body: "Geist", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-heading: "New York", ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-label: "Departure Mono", "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-code: "JetBrains Mono", "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --text-super-tiny: 0.625rem;
+  --text-button: 0.75rem;
+  --text-tiny: 0.8125rem;
+  --text-small: 0.875rem;
+  --text-regular: 1rem;
+  --text-medium: 1.125rem;
+  --text-large: 1.25rem;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --leading-tiny: 0.9375rem;
+  --leading-small: 1.125rem;
+  --leading-regular: 1.5rem;
+  --tracking-tight: -0.3px;
+  --tracking-spacious: 0.3px;
+
+  /* 3. Spacing */
+  --space-2: 0.125rem;
+  --space-4: 0.25rem;
+  --space-6: 0.375rem;
+  --space-8: 0.5rem;
+  --space-10: 0.625rem;
+  --space-12: 0.75rem;
+  --space-16: 1rem;
+  --space-20: 1.25rem;
+  --space-24: 1.5rem;
+  --space-32: 2rem;
+
+  /* 5. Radius */
+  --radius-xs: 0.25rem;
+  --radius-badge: 0.375rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-default: 1rem;
+  --radius-lg: 1.25rem;
+  --radius-full: 9999px;
+
+  /* 6. Elevation */
+  --shadow-elevation-1: 0px 1px 2px 0px rgba(0, 0, 0, 0.05);
+  --shadow-elevation-2:
+    0 8px 16px -8px rgba(0, 0, 0, 0.04), 0 6px 6px -3px rgba(0, 0, 0, 0.04),
+    0 3px 3px -1.5px rgba(0, 0, 0, 0.04), 0 1px 1px -0.5px rgba(0, 0, 0, 0.04);
+  --shadow-elevation-4:
+    0 0 0 1px rgba(0, 0, 0, 0.08), 0 16px 16px 0 rgba(0, 0, 0, 0.04), 0 12px 12px 0 rgba(0, 0, 0, 0.04),
+    0 6px 6px 0 rgba(0, 0, 0, 0.04), 0 3px 3px 0 rgba(0, 0, 0, 0.04), 0 1px 1px -0.5px rgba(0, 0, 0, 0.04);
+  --shadow-focus-ring: 0 0 0 1px var(--color-bg-primary), 0 0 0 2px var(--color-focus-ring);
+
+  /* 6b. Motion */
+  --ease-out-expo: cubic-bezier(0.19, 1, 0.22, 1);
+  --ease-in-out-quart: cubic-bezier(0.76, 0, 0.24, 1);
+  --duration-press: 150ms;
+  --duration-hover: 200ms;
+  --duration-enter: 300ms;
+}
+
+/* Composite type (globals.css section 7) */
+.heading-h3 { font-family: var(--font-heading); font-size: var(--text-medium); font-weight: var(--weight-medium); line-height: var(--leading-regular); }
+.label-md { font-family: var(--font-label); font-size: var(--text-button); font-weight: var(--weight-regular); line-height: var(--leading-small); letter-spacing: var(--tracking-spacious); text-transform: uppercase; }
+
+/* ==========================================================================
+   DialKit panel mapped onto the system's Slider, Select, Switch and Button
+   ========================================================================== */
+.dials .dialkit-root[data-theme="light"] {
+  --dial-surface: var(--color-bg-primary);
+  --dial-surface-hover: var(--color-bg-primary);
+  --dial-surface-active: var(--color-bg-tertiary);
+  --dial-surface-subtle: var(--color-bg-secondary);
+  --dial-text-root: var(--color-content-primary);
+  --dial-text-section: var(--color-content-secondary);
+  --dial-text-label: var(--color-content-secondary);
+  --dial-text-focus: var(--color-content-primary);
+  --dial-text-primary: var(--color-content-primary);
+  --dial-text-secondary: var(--color-content-secondary);
+  --dial-text-tertiary: var(--color-content-icon);
+  --dial-border: var(--color-border-subtle);
+  --dial-border-hover: var(--color-bg-tertiary);
+  --dial-glass-bg: var(--color-bg-secondary);
+  --dial-dropdown-bg: var(--color-bg-primary);
+  --dial-shadow: none;
+  --dial-shadow-dropdown: var(--shadow-elevation-4);
+  --dial-radius: var(--radius-sm);
+  --dial-row-height: 36px;
+  font-family: var(--font-body);
+}
+/* panel titles (Pattern, Style) in the heading serif; folder titles as mono labels */
+.dials .dialkit-panel[data-multiple="true"] .dialkit-folder-root > .dialkit-folder-content > .dialkit-folder-inner > .dialkit-folder > .dialkit-folder-header .dialkit-folder-title {
+  font-family: var(--font-heading); font-size: var(--text-medium); font-weight: var(--weight-medium); letter-spacing: 0; text-transform: none; color: var(--color-content-primary);
+}
+.dials .dialkit-folder-title { font-family: var(--font-label); font-size: var(--text-button); font-weight: 400; letter-spacing: var(--tracking-spacious); text-transform: uppercase; }
+/* Slider: white track, hairline border, grey fill, thin handle line (Slider.module.css) */
+.dials .dialkit-slider { box-shadow: inset 0 0 0 0.5px var(--color-border-subtle), inset 0 0 0 1px var(--color-border-subtle); transition: box-shadow var(--duration-hover) ease; }
+.dials .dialkit-slider-active .dialkit-slider { box-shadow: inset 0 0 0 1px var(--color-border-strong); }
+.dials .dialkit-slider-fill, .dials .dialkit-slider-active .dialkit-slider-fill { background: var(--color-bg-tertiary); }
+.dials .dialkit-slider-handle { width: 2px; height: 16px; background: var(--color-content-icon); transition: width var(--duration-hover) ease, background-color var(--duration-hover) ease; }
+@media (hover: hover) and (pointer: fine) { .dials .dialkit-slider:hover .dialkit-slider-handle { width: 3px; background: var(--color-content-secondary); } }
+.dials .dialkit-slider-active .dialkit-slider-handle { width: 3px; background: var(--color-content-primary); }
+.dials .dialkit-slider-label, .dials .dialkit-labeled-control-label, .dials .dialkit-color-label, .dials .dialkit-select-label, .dials .dialkit-toggle-label, .dials .dialkit-text-label { font-family: var(--font-body); font-size: var(--text-tiny); font-weight: var(--weight-regular); }
+.dials .dialkit-slider-value, .dials .dialkit-color-hex, .dials .dialkit-color-hex-input, .dials .dialkit-select-value { font-family: var(--font-label); font-size: var(--text-button); font-weight: 400; letter-spacing: var(--tracking-spacious); text-transform: uppercase; color: var(--color-content-primary); }
+/* Select / colour / text rows read as the system's Select: white, hairline, darker on hover */
+.dials :is(.dialkit-select-trigger, .dialkit-color-control, .dialkit-labeled-control, .dialkit-toggle, .dialkit-preset-trigger) { box-shadow: inset 0 0 0 1px var(--color-border-subtle); transition: box-shadow var(--duration-hover) ease; }
+@media (hover: hover) and (pointer: fine) { .dials :is(.dialkit-select-trigger, .dialkit-color-control, .dialkit-labeled-control, .dialkit-toggle, .dialkit-preset-trigger):hover { box-shadow: inset 0 0 0 1px var(--color-border-medium); } }
+.dials .dialkit-select-dropdown { border-radius: var(--radius-md); box-shadow: var(--shadow-elevation-4); border: 0; }
+.dials .dialkit-select-option { font-family: var(--font-body); font-size: var(--text-small); border-radius: var(--radius-sm); }
+/* On/Off segmented reads as the system's segmented TabGroup */
+.dials .dialkit-segmented { background: var(--color-bg-secondary); }
+.dials .dialkit-segmented-pill { background: var(--color-bg-primary); box-shadow: var(--shadow-elevation-1), var(--shadow-inset-bottom); }
+.dials .dialkit-segmented-button { font-family: var(--font-label); font-size: var(--text-button); letter-spacing: var(--tracking-spacious); text-transform: uppercase; }
+.dials .dialkit-button { font-family: var(--font-body); font-size: var(--text-small); font-weight: var(--weight-medium); color: var(--color-content-primary); box-shadow: inset 0 0 0 1px var(--color-border-subtle); }
+.dials .dialkit-text-input { font-family: var(--font-body); }
+.dials :is(.dialkit-slider, .dialkit-select-trigger, .dialkit-button, .dialkit-text-input):focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 1px; }

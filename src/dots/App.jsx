@@ -3,6 +3,7 @@ import { DialRoot, useDialKitController } from 'dialkit';
 import 'dialkit/styles.css';
 import { motion, AnimatePresence } from 'motion/react';
 import * as D from './engine';
+import { Presets, thumbnail, unflatten } from '../presets';
 
 /* ─────────────────────────────────────────────────────────
  * MOTION STORYBOARD
@@ -269,6 +270,26 @@ export default function App({ nav }) {
     setDoc(d => ({ ...d, pattern: 'rings', invert: false, _preset: (d._preset || 0) + 1 }));
   };
   useEffect(() => { if (presetPending.current && doc.pattern === 'rings') { presetPending.current = false; pat.setValues(SPIRAL_TILES.pattern); } }, [doc._preset, doc.pattern]);
+  /* ---------- presets: pattern, every dial and the painted dots ---------- */
+  const capture = () => ({
+    doc: { pattern: doc.pattern, seed: doc.seed, invert: !!doc.invert, showPhoto: doc.showPhoto !== false },
+    pattern: pat.values, style: sty.values, edits,
+  });
+  const pendingLoad = useRef(null);
+  const loadPreset = data => {
+    pendingLoad.current = data;
+    setSizeMode(data.style?.sizing?.mode || 'same');
+    setDoc(d => ({ ...d, ...data.doc, _load: (d._load || 0) + 1 }));
+  };
+  useEffect(() => {
+    const data = pendingLoad.current; if (!data) return; pendingLoad.current = null;
+    setTimeout(() => { // after the dial panels switch to the preset's pattern and size mode
+      sty.setValues(data.style); pat.setValues(data.pattern);
+      hist.current.push(JSON.stringify(edits)); redo.current = [];
+      setEdits(data.edits || { key: '', cells: {} });
+    }, 0);
+  }, [doc._load]);
+  const migrate = () => (store.get('dot-field-style-v3', {})?.presets || []).map(p => ({ name: p.name, data: { ...capture(), style: { ...sty.values, ...unflatten(p.values) } } }));
   const clearEdits = () => { hist.current.push(JSON.stringify(edits)); setEdits({ key: gridKey, cells: {} }); };
   const editCount = Object.keys(liveEdits).length;
 
@@ -353,6 +374,7 @@ export default function App({ nav }) {
               <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
             </div>
           </section>
+          <Presets storeKey="studio-presets-dots" tool="dot-field" capture={capture} load={loadPreset} thumb={() => thumbnail(svg.current, C.background)} migrate={migrate} />
           <Dials />
         </aside>
 

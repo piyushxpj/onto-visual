@@ -3,6 +3,7 @@ import { DialRoot, useDialKitController } from 'dialkit';
 import 'dialkit/styles.css';
 import { motion, AnimatePresence, useReducedMotion, animate } from 'motion/react';
 import * as E from './engine';
+import { Presets, thumbnail, unflatten } from './presets';
 
 /* ─────────────────────────────────────────────────────────
  * MOTION STORYBOARD
@@ -222,22 +223,49 @@ export default function App({ nav }) {
     loadFont(S.font, S.weight).then(() => live && setFontsReady(f => f + 1));
     return () => { live = false; };
   }, [S.font, S.weight]);
-  const booted = useRef(false), lastLayout = useRef(layoutKey);
+  const booted = useRef(false), lastLayout = useRef(layoutKey), holdRegen = useRef(false);
   useEffect(() => {
     if (!fontsReady) return;
     if (!booted.current) { booted.current = true; E.syncUid(G.current.nodes); if (G.current.nodes.length) { fitTo(G.current); bump(); } else regen({ fit: true }); return; }
+    if (holdRegen.current) { bump(); return; } // a preset is loading its own canvas
     if (!G.current.dirty) regen({ fit: true }); else bump();
   }, [styleKey, fontsReady]);
   /* layout controls always re-lay out (that is their whole job), even after hand edits */
   useEffect(() => {
     const [prevMode, prevPattern] = lastLayout.current.split('|');
     lastLayout.current = layoutKey;
-    if (!booted.current || prevPattern !== doc.pattern || prevMode !== mode) return; // pattern/mode switch already regenerated
+    if (!booted.current || holdRegen.current || prevPattern !== doc.pattern || prevMode !== mode) return; // pattern/mode switch already regenerated
     regen({ fit: true });
   }, [layoutKey]);
 
   useEffect(() => { store.set('fluid-nodes-doc', doc); });
   useEffect(() => { const t = setTimeout(() => store.set('fluid-nodes-graph', G.current), 300); return () => clearTimeout(t); });
+
+  /* ---------- presets: the whole design (pattern, text, dials and the node graph itself) ---------- */
+  const capture = () => ({
+    doc: { pattern: doc.pattern, mode, seed: doc.seed, texts: doc.texts },
+    layout: lay.values, style: dk.values,
+    graph: { nodes: G.current.nodes, edges: G.current.edges },
+  });
+  const pendingLoad = useRef(null);
+  const loadPreset = data => {
+    stopMorph(); hist.current.push(snap(G.current)); redo.current = [];
+    holdRegen.current = true; pendingLoad.current = data; setSel(null); setEdit(null);
+    setDoc(d => ({ ...d, ...data.doc, texts: { ...d.texts, ...data.doc.texts }, _load: (d._load || 0) + 1 }));
+  };
+  useEffect(() => {
+    const data = pendingLoad.current; if (!data) return; pendingLoad.current = null;
+    /* wait one tick so the dial panels have switched to the preset's mode and pattern */
+    setTimeout(() => {
+      dk.setValues(data.style); lay.setValues(data.layout);
+      setTimeout(() => {
+        G.current = { ...JSON.parse(JSON.stringify(data.graph)), dirty: true };
+        E.syncUid(G.current.nodes); fitTo(G.current); bump();
+        holdRegen.current = false;
+      }, 60);
+    }, 0);
+  }, [doc._load]);
+  const migrate = () => (store.get('fluid-nodes-style-v2', {})?.presets || []).map(p => ({ name: p.name, data: { ...capture(), style: { ...dk.values, ...unflatten(p.values) } } }));
 
   const pickPattern = p => { if (p === doc.pattern) return; const d = { ...doc, pattern: p }; setDoc(d); regen({ undoable: true }, d); };
   const pickMode = m => { if (m === mode) return; const d = { ...doc, mode: m }; setDoc(d); regen({ undoable: true }, d); };
@@ -414,6 +442,7 @@ export default function App({ nav }) {
             <p className="help">{mode === 'shapes' ? SHAPES_HELP : HELP[doc.pattern]}</p>
             <div className="acts">{(RANDOM.has(doc.pattern) || mode === 'shapes') && <button onClick={shuffle}>Shuffle layout</button>}<button onClick={() => regen({ morph: true, undoable: true })}>Reset layout</button><button onClick={() => addLinked(sel?.t === 'n' ? node(sel.id) : null)}>Add node</button></div>
           </section>
+          <Presets storeKey="studio-presets-fluid" tool="fluid-nodes" capture={capture} load={loadPreset} thumb={() => thumbnail(svg.current, S.bg)} migrate={migrate} />
           <Dials />
         </aside>
 

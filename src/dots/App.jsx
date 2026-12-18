@@ -88,12 +88,8 @@ const styleConfig = mode => ({
     rotateJitter: [0, 0, 45, 1],
     jitter: [0, 0, 0.4, 0.01],
     connect: true,
-    join: { type: 'select', options: [{ value: 'straight', label: 'Straight bridges' }, { value: 'smooth', label: 'Smooth (goo)' }], default: 'straight' },
-    goo: [0.35, 0.05, 1.5, 0.01],
     bridgeWidth: [0.72, 0.1, 1, 0.01],
     fillGaps: true,
-    stray: [0, 0, 0.6, 0.01],
-    straySize: [0.4, 0.1, 1, 0.01],
   },
   sizing: {
     mode: { type: 'select', options: [{ value: 'same', label: 'Same size' }, { value: 'random', label: 'Random' }, { value: 'gradient', label: 'Gradient' }, { value: 'radial', label: 'Radial' }, { value: 'noise', label: 'Noise' }, { value: 'edge', label: 'Grow inward' }, { value: 'image', label: 'Image (halftone)' }], default: 'same' },
@@ -117,18 +113,6 @@ const styleConfig = mode => ({
 const STYLE_CFG = Object.fromEntries(['same', 'random', 'gradient', 'radial', 'noise', 'edge', 'image'].map(m => [m, styleConfig(m)]));
 const SHORTCUTS = { 'dots.size': { key: 'd', interaction: 'drag' }, 'dots.holeSize': { key: 'h', interaction: 'drag' }, 'grid.pitch': { key: 'p', interaction: 'drag' } };
 const STYLE_OPTS = { id: 'dots-style', persist: { key: 'dot-field-style-v3' }, shortcuts: SHORTCUTS };
-
-/* one-click starting point: a white perforated goo shape in concentric bands, over a photo */
-const GOO_LOOK = {
-  pattern: { rings: { form: 'rings', arms: 1, spacing: 8.5, thickness: 4.2, innerGap: 3, centerX: 0.42, centerY: 0.48, wobble: 0.08, wobbleScale: 1, gaps: 0.2, gapScale: 1.2 }, variation: { ragged: 0.25, dropout: 0 } },
-  style: {
-    grid: { columns: 34, rows: 40, pitch: 22, layout: 'hex' },
-    dots: { shape: 'circle', size: 0.7, hole: 'circle', holeSize: 0.3, connect: true, join: 'smooth', goo: 0.4, fillGaps: true, stray: 0.06, straySize: 0.45, rotate: 0, rotateJitter: 0, jitter: 0 },
-    sizing: { mode: 'same' },
-    colour: { palette: 'Custom', style: 'fill', background: '#3E6B35', dots: '#FFFFFF', outline: '#FFFFFF' },
-    backdrop: { show: false },
-  },
-};
 
 /* one-click starting point: dark square tiles on a spiral, ragged, over a grainy blob */
 const SPIRAL_TILES = {
@@ -173,7 +157,7 @@ export default function App({ nav }) {
     cols: v.grid.columns, rows: v.grid.rows, pitch: v.grid.pitch, layout: v.grid.layout,
     dot: v.dots.shape, dotSize: v.dots.size, hole: v.dots.hole, holeSize: v.dots.holeSize, corner: v.dots.corner,
     holeCorner: v.dots.holeCorner, rotate: v.dots.rotate, rotateJitter: v.dots.rotateJitter, jitter: v.dots.jitter, seed: doc.seed,
-    bridges: v.dots.connect, bridgeWidth: v.dots.bridgeWidth, fillGaps: v.dots.fillGaps, join: v.dots.join, goo: v.dots.goo, stray: v.dots.stray, straySize: v.dots.straySize,
+    bridges: v.dots.connect, bridgeWidth: v.dots.bridgeWidth, fillGaps: v.dots.fillGaps,
     sizeMode: v.sizing.mode, minSize: v.sizing.smallest, vary: v.sizing.vary,
     angle: v.sizing.angle ?? 90, sizeNoise: v.sizing.noiseScale ?? 3, edgeDepth: v.sizing.edgeDepth ?? 3,
   };
@@ -222,7 +206,7 @@ export default function App({ nav }) {
     return m;
   }, [grid, engineP, JSON.stringify(po), doc.invert, doc.seed, textS, imageS, liveEdits]);
   const sizes = useMemo(() => D.makeSizes(grid, mask, st, doc.seed, samplers), [grid, mask, st.sizeMode, st.minSize, st.angle, st.sizeNoise, st.edgeDepth, doc.seed, imageS]);
-  const geo = useMemo(() => D.geometry(grid, mask, sizes, st), [grid, mask, sizes, st.dot, st.dotSize, st.hole, st.holeSize, st.corner, st.holeCorner, st.rotate, st.rotateJitter, st.jitter, st.seed, st.bridges, st.bridgeWidth, st.fillGaps, st.join, st.goo, st.stray, st.straySize, st.vary]);
+  const geo = useMemo(() => D.geometry(grid, mask, sizes, st), [grid, mask, sizes, st.dot, st.dotSize, st.hole, st.holeSize, st.corner, st.holeCorner, st.rotate, st.rotateJitter, st.jitter, st.seed, st.bridges, st.bridgeWidth, st.fillGaps, st.vary]);
   const B = v.backdrop, bdW = Math.ceil(grid.width + 2 * st.pitch), bdH = Math.ceil(grid.height + 2 * st.pitch);
   const backD = useMemo(() => (B.show ? D.backdrop(bdW, bdH, B, doc.seed) : ''), [B.show, B.coverage, B.scale, B.gradient, B.angle, B.grain, B.roughness, bdW, bdH, doc.seed]);
 
@@ -281,13 +265,11 @@ export default function App({ nav }) {
   useEffect(() => { if (patReset.current) { patReset.current = false; pat.resetValues(); } }, [doc._reset]);
   /* preset: switch pattern first, then fill the pattern dials once its controller is registered */
   const presetPending = useRef(false);
-  const lookRef = useRef(SPIRAL_TILES);
-  const loadLook = look => {
-    lookRef.current = look; sty.setValues(look.style); presetPending.current = true;
-    setDoc(d => ({ ...d, pattern: 'rings', invert: false, showPhoto: true, _preset: (d._preset || 0) + 1 }));
+  const loadSpiralTiles = () => {
+    sty.setValues(SPIRAL_TILES.style); presetPending.current = true;
+    setDoc(d => ({ ...d, pattern: 'rings', invert: false, _preset: (d._preset || 0) + 1 }));
   };
-  const loadSpiralTiles = () => loadLook(SPIRAL_TILES);
-  useEffect(() => { if (presetPending.current && doc.pattern === 'rings') { presetPending.current = false; pat.setValues(lookRef.current.pattern); } }, [doc._preset, doc.pattern]);
+  useEffect(() => { if (presetPending.current && doc.pattern === 'rings') { presetPending.current = false; pat.setValues(SPIRAL_TILES.pattern); } }, [doc._preset, doc.pattern]);
   /* ---------- presets: pattern, every dial and the painted dots ---------- */
   const capture = () => ({
     doc: { pattern: doc.pattern, seed: doc.seed, invert: !!doc.invert, showPhoto: doc.showPhoto !== false },
@@ -383,7 +365,6 @@ export default function App({ nav }) {
             <p className="help">{HELP[doc.pattern]}</p>
             <div className="acts">
               {(RANDOM.has(doc.pattern) || ['random', 'noise'].includes(st.sizeMode)) && <button onClick={() => setDoc(d => ({ ...d, seed: (Math.random() * 1e9) | 0 }))}>Shuffle</button>}
-              <button onClick={() => loadLook(GOO_LOOK)} title="White perforated goo shape in rings; upload a photo to put behind it">Goo cutout look</button>
               <button onClick={loadSpiralTiles} title="Square tiles on a ragged spiral over a grainy blob">Spiral tiles look</button>
               <button className={doc.invert ? 'on' : ''} aria-pressed={doc.invert} onClick={() => setDoc(d => ({ ...d, invert: !d.invert }))}>Invert</button>
               {(doc.pattern === 'image' || st.sizeMode === 'image' || userImage) && <button onClick={() => fileRef.current.click()}>{userImage ? 'Replace image' : 'Upload image'}</button>}

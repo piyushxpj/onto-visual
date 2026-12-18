@@ -245,7 +245,29 @@ export function geometry(grid, mask, sizes, st) {
     outer.push(o); perCell.push([o, h]); if (h) holes.push(h);
     if (!buried(i)) merge.push(o);
   }
-  if (st.bridges) for (const [a, b] of grid.pairs) {
+  /* smooth (goo) join: the gap between two circles is filled by a waist whose sides are
+   * concave arcs of radius rf, tangent to both circles, so the outline flows like liquid */
+  const goo = st.bridges && st.join === 'smooth' && st.dot === 'circle';
+  if (goo) for (const [a, b] of grid.pairs) {
+    if (!on(a) || !on(b) || Ro[a] <= 0.05 || Ro[b] <= 0.05) continue;
+    const A = cells[a], B = cells[b], ra = Ro[a], rb = Ro[b], rf = Math.max(0.5, st.goo * p);
+    const dx = B.x - A.x, dy = B.y - A.y, d = Math.hypot(dx, dy), la = ra + rf, lb = rb + rf;
+    if (d >= la + lb || d <= Math.abs(la - lb)) continue;
+    const ux = dx / d, uy = dy / d, along = (la * la - lb * lb + d * d) / (2 * d), side = Math.sqrt(Math.max(0, la * la - along * along));
+    const pts = [1, -1].map(sg => {
+      const cx = A.x + ux * along - uy * side * sg, cy = A.y + uy * along + ux * side * sg;
+      return { c: [cx, cy], pa: [A.x + (cx - A.x) * ra / la, A.y + (cy - A.y) * ra / la], pb: [B.x + (cx - B.x) * rb / lb, B.y + (cy - B.y) * rb / lb] };
+    });
+    /* order the four tangent points clockwise, then bend each long side inward along its fillet circle */
+    let [s1, s2] = pts, quad = [s1.pa, s1.pb, s2.pb, s2.pa], area = 0;
+    quad.forEach(([x, y], i) => { const [x2, y2] = quad[(i + 1) % 4]; area += x * y2 - x2 * y; });
+    if (area < 0) { [s1, s2] = [s2, s1]; quad = [s1.pa, s1.pb, s2.pb, s2.pa]; }
+    const arc = (P, Q, C) => { const cr = (P[0] - C[0]) * (Q[1] - C[1]) - (P[1] - C[1]) * (Q[0] - C[0]); return `A${f2(rf)},${f2(rf)} 0 0 ${cr > 0 ? 1 : 0} ${f2(Q[0])},${f2(Q[1])}`; };
+    const d2 = `M${f2(s1.pa[0])},${f2(s1.pa[1])}${arc(s1.pa, s1.pb, s1.c)}L${f2(s2.pb[0])},${f2(s2.pb[1])}${arc(s2.pb, s2.pa, s2.c)}z`;
+    bridges.push(d2);
+    if (!(filledAt[a] === full && filledAt[b] === full)) merge.push(d2);
+  }
+  if (st.bridges && !goo) for (const [a, b] of grid.pairs) {
     if (!on(a) || !on(b)) continue;
     const A = cells[a], B = cells[b], t = Math.min(Ro[a], Ro[b]) * st.bridgeWidth;
     if (t < 0.05) continue;
@@ -267,6 +289,16 @@ export function geometry(grid, mask, sizes, st) {
     };
     for (const k of strip) { if (faceOn[k]) { run.push(k); fills.push(poly(grid.faces[k].map(i => [cells[i].x, cells[i].y]))); } else flush(); }
     flush();
+  }
+  /* stray dots: small solid dots scattered just outside the shape, like splashes */
+  if (st.stray > 0) {
+    const S = rng((st.seed || 1) + 4711);
+    for (let i = 0; i < n; i++) {
+      if (on(i) || !grid.adj[i].some(on)) continue;
+      if (S() >= st.stray) { S(); S(); continue; }
+      const r = p * st.dotSize * st.straySize * (0.6 + 0.4 * S()), x = cells[i].x + (S() - 0.5) * p * 0.5, y = cells[i].y + (S() - 0.5) * p * 0.5;
+      const o = circ(x, y, r); outer.push(o); perCell.push([o, '']); merge.push(o);
+    }
   }
   return { outer, bridges, fills, holes, merge, perCell, count: outer.length };
 }

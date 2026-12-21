@@ -45,7 +45,7 @@ export async function thumbnail(svgEl, bg, w = 240, h = 150) {
   } catch { return ''; }
 }
 
-export function Presets({ storeKey, tool, capture, load, thumb, migrate }) {
+export function Presets({ storeKey, tool, capture, load, thumb, migrate, normalise = d => d }) {
   const [state, setState] = useState(() => {
     const s = read(storeKey);
     if (s) return s;
@@ -61,7 +61,7 @@ export function Presets({ storeKey, tool, capture, load, thumb, migrate }) {
 
   const active = state.items.find(p => p.id === state.active) || null;
   const current = capture();
-  const dirty = !active || stable(active.data) !== stable(current);
+  const dirty = !active || stable(normalise(active.data)) !== stable(normalise(current));
   const [name, setName] = useState(active?.name || '');
   useEffect(() => { setName(active?.name || ''); }, [active?.id]);
 

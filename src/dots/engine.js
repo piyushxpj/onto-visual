@@ -219,6 +219,7 @@ const INNER = { circle: 1, square: 1, diamond: Math.SQRT1_2 }; // radius of the 
 const EXTENT = { circle: 1, square: Math.SQRT2, diamond: 1 };   // how far a hole of radius r reaches
 
 export function geometry(grid, mask, sizes, st) {
+  if (st.fluid) return fluidGeometry(grid, mask, sizes, st);
   const { cells, p } = grid, n = cells.length, on = i => mask[i] === 1;
   const vo = st.vary !== 'hole', vh = st.vary !== 'dot', J = rng((st.seed || 1) + 777);
   /* per-tile turn and (only for loose tiles, so bridges stay true) a position jitter */
@@ -311,4 +312,71 @@ export function backdrop(W, H, o, seed) {
     }
   }
   return d;
+}
+
+/* ---------- fluid geometry ----------
+ * Dots leave the grid: every lit cell offers one shaken position, and positions are accepted in
+ * random order as long as they keep `spacing` from the ones already placed. Neighbours are then
+ * joined by necks with concave sides tangent to both dots, like the Fluid nodes tool. */
+export function fluidGeometry(grid, mask, sizes, st) {
+  const { cells, p, adj } = grid, n = cells.length, gap = st.spacing * p, forced = st.forced || {}, J = rng((st.seed || 1) + 777);
+  const cand = [];
+  for (let i = 0; i < n; i++) {
+    const a = J(), b = J(), pr = J(); // drawn for every cell, so painting one never moves the others
+    if (!mask[i]) continue;
+    const hand = forced[i] === 1, k = p * (hand ? 0.35 : 1);
+    cand.push({ i, x: cells[i].x + (a - 0.5) * k, y: cells[i].y + (b - 0.5) * k, o: hand ? pr - 1 : pr });
+  }
+  cand.sort((a, b) => a.o - b.o);
+  const reach = gap * 1.75, cell = reach, hash = new Map(), pts = [], hk = (a, b) => a * 100003 + b;
+  const near = (x, y) => { const out = [], cx = Math.floor(x / cell), cy = Math.floor(y / cell); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = hash.get(hk(cx + a, cy + b)); if (l) for (const k of l) out.push(k); } return out; };
+  for (const c of cand) {
+    if (near(c.x, c.y).some(k => Math.hypot(pts[k].x - c.x, pts[k].y - c.y) < gap)) continue;
+    const key = hk(Math.floor(c.x / cell), Math.floor(c.y / cell));
+    if (!hash.has(key)) hash.set(key, []);
+    hash.get(key).push(pts.length); pts.push({ i: c.i, x: c.x, y: c.y, r: Math.max(0.5, gap * 0.5 * st.dotSize * sizes[c.i]) });
+  }
+  /* possible links: neighbours with no third dot between them (so necks never cross), staying inside the pattern */
+  const links = [], R = rng((st.seed || 1) + 1313);
+  pts.forEach((A, a) => {
+    const nb = near(A.x, A.y);
+    for (const b of nb) {
+      if (b <= a) continue;
+      const B = pts[b], d = Math.hypot(B.x - A.x, B.y - A.y); if (d > reach) continue;
+      const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2;
+      if (nb.some(k => k !== a && k !== b && Math.hypot(pts[k].x - mx, pts[k].y - my) < d / 2)) continue;
+      /* patterns with a definite outline (letters, shapes, rings…) never bridge their own gaps */
+      const lit = t => { const m = grid.nearest(A.x + (B.x - A.x) * t, A.y + (B.y - A.y) * t); return m >= 0 && (mask[m] || (!st.tightLinks && adj[m].some(j => mask[j]))); };
+      if (![0.3, 0.5, 0.7].every(lit)) continue;
+      links.push({ a, b, d, o: R(), tree: false });
+    }
+  });
+  /* the shortest links that hold everything together come first; extra ones only close loops.
+   * Links 0 = loose dots, 0.5 = every cluster joined as one branch, 1 = full mesh */
+  const up = pts.map((_, i) => i), find = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+  links.sort((x, y) => x.d - y.d);
+  for (const l of links) { const x = find(l.a), y = find(l.b); if (x !== y) { up[x] = y; l.tree = true; } }
+  links.sort((x, y) => (y.tree - x.tree) || x.o - y.o);
+  const trees = links.filter(l => l.tree).length, k = st.links * 2;
+  const used = links.slice(0, Math.round(k <= 1 ? trees * k : trees + (links.length - trees) * (k - 1)));
+  const outer = [], holes = [], bridges = [], merge = [], perCell = [];
+  for (const q of pts) {
+    const o = circ(q.x, q.y, q.r), rh = q.r * Math.min(0.94, st.hole === 'none' ? 0 : st.holeSize), h = rh > 0.05 ? circ(q.x, q.y, rh) : '';
+    outer.push(o); merge.push(o); perCell.push([o, h]); if (h) holes.push(h);
+  }
+  for (const l of used) { const d = neckPath(pts[l.a], pts[l.b], st.neck); if (d) { bridges.push(d); merge.push(d); } }
+  return { outer, bridges, fills: [], holes, merge, perCell, count: outer.length, pts };
+}
+/* waist between two circles: both sides are arcs tangent to each circle, narrowing to neck × the smaller radius */
+function neckPath(A, B, neck) {
+  const dx = B.x - A.x, dy = B.y - A.y, d = Math.hypot(dx, dy), ra = A.r, rb = B.r, w = neck * Math.min(ra, rb);
+  if (d < 1e-6 || d <= Math.abs(ra - rb)) return '';
+  const along = f => ((ra + f) ** 2 - (rb + f) ** 2 + d * d) / (2 * d), side = f => Math.sqrt(Math.max(0, (ra + f) ** 2 - along(f) ** 2));
+  let lo = Math.max(0.01, (d - ra - rb) / 2), hi = d * 8;
+  for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (side(m) - m < w) lo = m; else hi = m; }
+  const f = hi, al = along(f), sd = side(f), ux = dx / d, uy = dy / d;
+  const at = sg => { const c = [A.x + ux * al - uy * sd * sg, A.y + uy * al + ux * sd * sg], on = (Q, r) => [Q.x + (c[0] - Q.x) * r / (r + f), Q.y + (c[1] - Q.y) * r / (r + f)]; return { c, a: on(A, ra), b: on(B, rb) }; };
+  const T = at(-1), U = at(1), pt = q => `${f2(q[0])},${f2(q[1])}`; // T is left of A→B on screen, so T.a→T.b→U.b→U.a runs clockwise
+  const arc = (P0, Q, c) => `A${f2(f)},${f2(f)} 0 0 ${(P0[0] - c[0]) * (Q[1] - c[1]) - (P0[1] - c[1]) * (Q[0] - c[0]) > 0 ? 1 : 0} ${pt(Q)}`;
+  return `M${pt(T.a)}${arc(T.a, T.b, T.c)}L${pt(U.b)}${arc(U.b, U.a, U.c)}z`;
 }

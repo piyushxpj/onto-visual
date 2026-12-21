@@ -27,6 +27,7 @@ const VARIATION = { ragged: [0, 0, 1, 0.01], dropout: [0, 0, 0.9, 0.01] };
 export const PCFG = Object.fromEntries(Object.entries(PATTERN_CFG).map(([k, v]) => [k, { [k]: v, variation: VARIATION }]));
 
 export const PALETTES = {
+  Blue: { background: '#2D62EA', dots: '#FFFFFF', style: 'fill' },
   Mist: { background: '#C9CDC5', dots: '#FFFFFF', style: 'fill' },
   Ink: { background: '#0E0E0E', dots: '#F4F2EE', style: 'fill' },
   Paper: { background: '#ECE9E5', dots: '#111111', style: 'fill' },
@@ -43,8 +44,8 @@ const LAYOUT = opts('square', [['square', 'Square'], ['hex', 'Hex (offset rows)'
 const SHAPE = { type: 'select', options: ['circle', 'square', 'diamond'], default: 'circle' };
 const DOTS = {
   fluid: {
-    join: opts('fluid', JOINS), spacing: [1.7, 1, 5, 0.1], links: [0.45, 0, 1, 0.01], neck: [0.35, 0.05, 0.9, 0.01],
-    size: [0.85, 0.2, 1.1, 0.01], sizes: opts('random', SIZES), smallest: [0.45, 0.05, 1, 0.01], hole: [0, 0, 0.95, 0.01],
+    join: opts('fluid', JOINS), links: [0.7, 0, 1, 0.01], group: [2, 2, 12, 1], neck: [0.2, 0.05, 0.8, 0.01],
+    size: [0.6, 0.2, 0.85, 0.01], layout: LAYOUT, sizes: opts('same', SIZES), smallest: [0.5, 0.05, 1, 0.01], hole: [0, 0, 0.95, 0.01],
   },
   grid: {
     join: opts('fluid', JOINS), layout: LAYOUT, shape: SHAPE, corner: [0.35, 0, 1, 0.01], bridge: [0.72, 0.1, 1, 0.01],
@@ -57,11 +58,12 @@ const DOTS = {
 };
 const styleConfig = join => ({
   dots: DOTS[join],
-  field: { columns: [44, 4, 100, 1], rows: [26, 4, 70, 1] },
+  /* in Fluid one cell is one dot, so the field starts much coarser */
+  field: join === 'fluid' ? { columns: [16, 3, 100, 1], rows: [11, 3, 70, 1] } : { columns: [44, 4, 100, 1], rows: [26, 4, 70, 1] },
   colour: {
-    palette: { type: 'select', options: [...Object.keys(PALETTES), 'Custom'], default: 'Mist' },
+    palette: { type: 'select', options: [...Object.keys(PALETTES), 'Custom'], default: 'Blue' },
     style: opts('fill', [['fill', 'Filled'], ['outline', 'Outline']]),
-    background: { type: 'color', default: '#C9CDC5' }, dots: { type: 'color', default: '#FFFFFF' }, outlineWidth: [1.5, 0.25, 8, 0.25],
+    background: { type: 'color', default: '#2D62EA' }, dots: { type: 'color', default: '#FFFFFF' }, outlineWidth: [1.5, 0.25, 8, 0.25],
   },
   backdrop: { _collapsed: true, show: false, colour: { type: 'color', default: '#5E9B55' }, coverage: [0.35, 0, 1, 0.01], grain: [3, 1, 12, 1] },
   export: { _collapsed: true, background: true },
@@ -90,10 +92,16 @@ function upgradeStyle(s) {
     },
   };
 }
+/* the first Fluid version packed random positions into a fine field; give its presets the matching dot count */
+function upgradeFluid(s) {
+  if (s.dots?.join !== 'fluid' || s.dots.spacing == null) return s;
+  const { spacing, ...dots } = s.dots, per = v => Math.max(3, Math.round((v || 0) / spacing));
+  return { ...s, dots, field: { columns: per(s.field?.columns ?? 44), rows: per(s.field?.rows ?? 26) } };
+}
 /* one complete, comparable form for any design: current, freshly saved, or from an older version */
 export function normalise(data) {
   const pat = PATTERN_CFG[data.doc?.pattern] ? data.doc.pattern : 'blobs';
-  const s = data.style?.grid ? upgradeStyle(data.style) : data.style || {}, join = DOTS[s.dots?.join] ? s.dots.join : 'fluid', cfg = STYLE_CFG[join];
+  const s = data.style?.grid ? upgradeStyle(data.style) : upgradeFluid(data.style || {}), join = DOTS[s.dots?.join] ? s.dots.join : 'fluid', cfg = STYLE_CFG[join];
   return {
     doc: { pattern: pat, seed: data.doc?.seed ?? 11, invert: !!data.doc?.invert, showPhoto: data.doc?.showPhoto !== false },
     pattern: { [pat]: fill({ ...defaults(PATTERN_CFG[pat]), ...HIDDEN_PATTERN[pat] }, data.pattern?.[pat]), variation: fill(defaults(VARIATION), data.pattern?.variation) },

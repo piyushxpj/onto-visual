@@ -20,7 +20,7 @@ const HELP = {
   blobs: 'Organic clusters from smooth noise. Amount sets how much of the grid fills.',
   rings: 'Concentric rings or a spiral. Spacing and Thickness are in cells; Wobble bends the bands, Gaps breaks them into arcs.',
   bars: 'Columns of dots hanging, standing or dripping from both edges.',
-  text: 'Your words, drawn in dots. Use | for a line break, e.g. DOT|FIELD. To make fluid words easier to read, lower Spacing and raise Links and Columns.',
+  text: 'Your words, drawn in dots. Use | for a line break, e.g. DOT|FIELD. Words need more dots to read well: try Columns around 44.',
   shape: 'A single shape: circle, ring, diamond, heart, star, cross or wave.',
   scatter: 'Random dots, then smoothed into cave-like clusters.',
   image: 'Dark areas of the image become dots. Upload your own, or use the sample.',
@@ -37,8 +37,8 @@ function loadFont(name, weight) {
   return fontLinks[name].then(() => document.fonts.load(`${weight} 60px "${name}"`)).catch(() => {});
 }
 
-const SHORTCUTS = { 'dots.size': { key: 'd', interaction: 'drag' }, 'dots.hole': { key: 'h', interaction: 'drag' }, 'dots.spacing': { key: 's', interaction: 'drag' } };
-const STYLE_KEY = 'dot-field-style-v4';
+const SHORTCUTS = { 'dots.size': { key: 'd', interaction: 'drag' }, 'dots.hole': { key: 'h', interaction: 'drag' } };
+const STYLE_KEY = 'dot-field-style-v5';
 const STYLE_OPTS = { id: 'dots-style', persist: { key: STYLE_KEY }, shortcuts: SHORTCUTS };
 const PATTERN_OPTS = { id: 'dots-pattern' };
 
@@ -66,20 +66,22 @@ export default function App({ nav }) {
   const [join, setJoin] = useState(() => { const j = store.get(STYLE_KEY, {})?.values?.['dots.join']; return STYLE_CFG[j] ? j : 'fluid'; });
   const sty = useDialKitController('Style', STYLE_CFG[join], STYLE_OPTS);
   const v = sty.values, modeMemo = useRef({}), firstJoin = useRef(true);
-  useEffect(() => { if (v.dots.join !== join) { modeMemo.current[join] = v.dots; setJoin(v.dots.join); } }, [v.dots.join]);
+  useEffect(() => { if (v.dots.join !== join) { modeMemo.current[join] = { dots: v.dots, field: v.field }; setJoin(v.dots.join); } }, [v.dots.join]);
   useEffect(() => {
     if (firstJoin.current) { firstJoin.current = false; return; }
-    const { join: _, ...own } = modeMemo.current[join] || normalise({ style: { dots: { join } } }).style.dots;
-    sty.setValues({ dots: own });
+    const { dots: { join: _, ...dots }, field } = modeMemo.current[join] || normalise({ style: { dots: { join } } }).style;
+    sty.setValues({ dots, field });
   }, [join]);
 
   /* the design in full: visible dials plus the finer values a look or an older preset brought along */
   const full = normalise({ doc, pattern: { [doc.pattern]: { ...doc.fine?.[doc.pattern], ...pat.values[doc.pattern] }, variation: pat.values.variation }, style: { ...v, hidden: doc.hidden } });
   const po = { ...full.pattern[doc.pattern], ...full.pattern.variation };
+  /* ring and bar widths are in cells; Fluid cells are about three times bigger, so scale to keep the same picture */
+  if (v.dots.join === 'fluid') for (const k of ['thickness', 'spacing', 'innerGap', 'barWidth']) if (k in po && doc.pattern !== 'shape') po[k] /= 3;
   const dt = full.style.dots, hd = full.style.hidden;
   const st = {
-    fluid: dt.join === 'fluid', tightLinks: !['blobs', 'scatter', 'paint'].includes(doc.pattern), spacing: dt.spacing, links: dt.links, neck: dt.neck,
-    cols: v.field.columns, rows: v.field.rows, pitch: hd.pitch, layout: dt.layout || 'square',
+    fluid: dt.join === 'fluid', group: dt.group, links: dt.links, neck: dt.neck,
+    cols: v.field.columns, rows: v.field.rows, pitch: hd.pitch * (dt.join === 'fluid' ? 2.75 : 1), layout: dt.layout || 'square',
     dot: dt.shape || 'circle', dotSize: dt.size, hole: dt.hole > 0 ? hd.holeShape || dt.shape || 'circle' : 'none', holeSize: dt.hole, corner: dt.corner ?? 0.35,
     holeCorner: hd.holeCorner, rotate: hd.rotate, rotateJitter: hd.rotateJitter, jitter: hd.jitter, seed: doc.seed,
     bridges: dt.join === 'grid', bridgeWidth: dt.bridge, fillGaps: hd.fillGaps,
@@ -130,7 +132,7 @@ export default function App({ nav }) {
     return m;
   }, [grid, engineP, JSON.stringify(po), doc.invert, doc.seed, textS, imageS, liveEdits]);
   const sizes = useMemo(() => D.makeSizes(grid, mask, st, doc.seed, samplers), [grid, mask, st.sizeMode, st.minSize, st.angle, st.sizeNoise, st.edgeDepth, doc.seed, imageS]);
-  const geo = useMemo(() => D.geometry(grid, mask, sizes, { ...st, forced: liveEdits }), [grid, mask, sizes, st.fluid, st.tightLinks, st.spacing, st.links, st.neck, st.dot, st.dotSize, st.hole, st.holeSize, st.corner, st.holeCorner, st.rotate, st.rotateJitter, st.jitter, st.seed, st.bridges, st.bridgeWidth, st.fillGaps, st.vary]);
+  const geo = useMemo(() => D.geometry(grid, mask, sizes, st), [grid, mask, sizes, st.fluid, st.group, st.links, st.neck, st.dot, st.dotSize, st.hole, st.holeSize, st.corner, st.holeCorner, st.rotate, st.rotateJitter, st.jitter, st.seed, st.bridges, st.bridgeWidth, st.fillGaps, st.vary]);
   const B = v.backdrop, bdW = Math.ceil(grid.width + 2 * st.pitch), bdH = Math.ceil(grid.height + 2 * st.pitch);
   const backD = useMemo(() => (B.show ? D.backdrop(bdW, bdH, { ...B, scale: hd.bScale, gradient: hd.bGradient, angle: hd.bAngle, roughness: hd.bRoughness }, doc.seed) : ''), [B.show, B.coverage, B.grain, hd.bScale, hd.bGradient, hd.bAngle, hd.bRoughness, bdW, bdH, doc.seed]);
 
@@ -153,19 +155,11 @@ export default function App({ nav }) {
   const [hover, setHover] = useState(-1);
   const pt = ev => { const p = svg.current.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; return p.matrixTransform(svg.current.getScreenCTM().inverse()); };
   const setCells = (ids, val) => setEdits(e => { const cells = { ...(e.key === gridKey ? e.cells : {}) }; for (const i of ids) cells[i] = val; return { key: gridKey, cells }; });
-  /* fluid dots don't sit on cells: clicking one erases it, and erasing works as a round brush */
-  const dotAt = p => (geo.pts || []).find(q => Math.hypot(q.x - p.x, q.y - p.y) <= q.r + 1);
-  const brush = (p, val, i) => {
-    if (!st.fluid || val) return i >= 0 ? [i] : [];
-    const q = dotAt(p) || p, rad = st.spacing * st.pitch * 0.5, ids = grid.cells.flatMap((c, k) => (Math.hypot(c.x - q.x, c.y - q.y) < rad ? [k] : []));
-    if (q.i != null) ids.push(q.i);
-    return ids;
-  };
   const onDown = ev => {
     const p = pt(ev), i = grid.nearest(p.x, p.y); if (i < 0 || paint.current) return;
     hist.current.push(JSON.stringify(edits)); redo.current = [];
-    const val = ev.altKey || ev.shiftKey ? 0 : (st.fluid ? dotAt(p) : mask[i]) ? 0 : 1;
-    paint.current = { val, last: i, at: p, pid: ev.pointerId }; svg.current.setPointerCapture(ev.pointerId); setCells(brush(p, val, i), val);
+    const val = ev.altKey || ev.shiftKey ? 0 : mask[i] ? 0 : 1;
+    paint.current = { val, last: i, at: p, pid: ev.pointerId }; svg.current.setPointerCapture(ev.pointerId); setCells([i], val);
   };
   const onMove = ev => {
     const p = pt(ev), i = grid.nearest(p.x, p.y);
@@ -173,7 +167,7 @@ export default function App({ nav }) {
     if (ev.pointerId !== paint.current.pid) return;
     /* walk the segment since the last event so fast strokes leave no gaps */
     const a = paint.current.at, steps = Math.ceil(Math.hypot(p.x - a.x, p.y - a.y) / (st.pitch * 0.4)), ids = new Set();
-    for (let k = 1; k <= steps; k++) { const q = { x: a.x + (p.x - a.x) * k / steps, y: a.y + (p.y - a.y) * k / steps }; for (const j of brush(q, paint.current.val, grid.nearest(q.x, q.y))) ids.add(j); }
+    for (let k = 1; k <= steps; k++) { const j = grid.nearest(a.x + (p.x - a.x) * k / steps, a.y + (p.y - a.y) * k / steps); if (j >= 0) ids.add(j); }
     paint.current.at = p;
     if (!ids.size || (ids.size === 1 && ids.has(paint.current.last))) return;
     paint.current.last = i; setCells(ids, paint.current.val);
@@ -309,10 +303,10 @@ export default function App({ nav }) {
             ) : (
               <path d={merged.d + ' ' + holesD} fillRule="evenodd" fill="none" stroke={C.dots} strokeWidth={C.outlineWidth} strokeLinejoin="round" opacity={merged.key === geoKey ? 1 : 0.45} />
             )}
-            {hover >= 0 && !st.fluid && <circle className="hovercell" cx={grid.cells[hover].x} cy={grid.cells[hover].y} r={st.pitch * 0.5} strokeWidth={Math.max(1, st.pitch / 14)} />}
+            {hover >= 0 && grid.cells[hover] && <circle className="hovercell" cx={grid.cells[hover].x} cy={grid.cells[hover].y} r={st.pitch * 0.5} strokeWidth={Math.max(1, st.pitch / 14)} />}
           </svg>
-          <div className="stat">{st.cols} × {st.rows} {st.layout === 'hex' ? 'hex ' : ''}{st.fluid ? 'field' : 'grid'} · {geo.count} dots{editCount ? ` · ${editCount} painted` : ''}</div>
-          <div className="hint"><span>Click or drag to paint dots on and off</span><span>Shift-drag erases</span><span>{st.fluid ? 'Hold D, H or S and drag to tune size, hole, spacing' : 'Hold D or H and drag to tune size, hole'}</span></div>
+          <div className="stat">{st.cols} × {st.rows} {st.layout === 'hex' ? 'hex ' : ''}grid · {geo.count} dots{editCount ? ` · ${editCount} painted` : ''}</div>
+          <div className="hint"><span>Click or drag to paint dots on and off</span><span>Shift-drag erases</span><span>Hold D or H and drag to tune size, hole</span></div>
         </div>
       </main>
 

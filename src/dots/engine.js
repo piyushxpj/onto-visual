@@ -288,32 +288,6 @@ export async function unite(geo, signal) {
   return layer[0].getPathData(null, 2);
 }
 
-/* ---------- backdrop: a grainy second colour behind the dots ----------
- * Smooth noise (optionally pushed toward one side by a gradient) plus per-grain randomness,
- * sampled on a fine grid and written as one path of horizontal runs: vector, so it pastes
- * into Figma as a single shape. Coordinates are canvas pixels (0..W, 0..H). */
-export function backdrop(W, H, o, seed) {
-  const g = Math.max(1, o.grain), cols = Math.ceil(W / g), rows = Math.ceil(H / g), nz = makeNoise(seed + 313), R = rng(seed + 919);
-  const a = o.angle * Math.PI / 180, dx = Math.cos(a), dy = Math.sin(a), asp = W / Math.max(1, H);
-  const proj = (u, v) => ((u - 0.5) * dx + (v - 0.5) * dy) / (Math.abs(dx) * 0.5 + Math.abs(dy) * 0.5 || 1) * 0.5 + 0.5;
-  const cut = 1 - o.coverage;
-  let d = '';
-  for (let r = 0; r < rows; r++) {
-    let start = -1;
-    for (let c = 0; c <= cols; c++) {
-      let on = false;
-      if (c < cols) {
-        const u = (c + 0.5) / cols, v = (r + 0.5) / rows;
-        const val = (1 - o.gradient) * nz(u * o.scale * Math.max(1, asp), v * o.scale, 3) + o.gradient * (1 - proj(u, v)) + o.roughness * (R() - 0.5) * 0.6;
-        on = val > cut;
-      }
-      if (on && start < 0) start = c;
-      if (!on && start >= 0) { d += `M${start * g},${r * g}h${(c - start) * g}v${g}h${-(c - start) * g}z`; start = -1; }
-    }
-  }
-  return d;
-}
-
 /* ---------- fluid geometry ----------
  * One dot per lit cell, evenly spaced. Some neighbours are joined into small groups by a
  * dumbbell neck: each dot flares in smoothly to a straight bar. The rest stay plain dots. */

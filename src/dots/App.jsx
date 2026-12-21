@@ -3,7 +3,7 @@ import { DialRoot, useDialKitController } from 'dialkit';
 import 'dialkit/styles.css';
 import { motion, AnimatePresence } from 'motion/react';
 import * as D from './engine';
-import { PATTERN_CFG, PCFG, PALETTES, STYLE_CFG, SPIRAL_TILES, normalise } from './settings';
+import { PATTERN_CFG, PCFG, PALETTES, STYLE_CFG, normalise } from './settings';
 import { Presets, thumbnail } from '../presets';
 
 /* ─────────────────────────────────────────────────────────
@@ -133,8 +133,6 @@ export default function App({ nav }) {
   }, [grid, engineP, JSON.stringify(po), doc.invert, doc.seed, textS, imageS, liveEdits]);
   const sizes = useMemo(() => D.makeSizes(grid, mask, st, doc.seed, samplers), [grid, mask, st.sizeMode, st.minSize, st.angle, st.sizeNoise, st.edgeDepth, doc.seed, imageS]);
   const geo = useMemo(() => D.geometry(grid, mask, sizes, st), [grid, mask, sizes, st.fluid, st.group, st.links, st.neck, st.dot, st.dotSize, st.hole, st.holeSize, st.corner, st.holeCorner, st.rotate, st.rotateJitter, st.jitter, st.seed, st.bridges, st.bridgeWidth, st.fillGaps, st.vary]);
-  const B = v.backdrop, bdW = Math.ceil(grid.width + 2 * st.pitch), bdH = Math.ceil(grid.height + 2 * st.pitch);
-  const backD = useMemo(() => (B.show ? D.backdrop(bdW, bdH, { ...B, scale: hd.bScale, gradient: hd.bGradient, angle: hd.bAngle, roughness: hd.bRoughness }, doc.seed) : ''), [B.show, B.coverage, B.grain, hd.bScale, hd.bGradient, hd.bAngle, hd.bRoughness, bdW, bdH, doc.seed]);
 
   /* merged outline, computed in the background so Copy is instant */
   const geoKey = useMemo(() => Math.random(), [geo]);
@@ -198,7 +196,6 @@ export default function App({ nav }) {
     setJoin(data.style.dots.join);
     setDoc(d => ({ ...d, ...data.doc, hidden: data.style.hidden, fine: { [pn]: data.pattern[pn] }, _load: (d._load || 0) + 1 }));
   };
-  const loadSpiralTiles = () => loadPreset({ ...SPIRAL_TILES, doc: { ...doc, pattern: 'rings', invert: false }, edits });
   useEffect(() => {
     const data = pendingLoad.current; if (!data) return; pendingLoad.current = null;
     setTimeout(() => { // after the dial panels switch to the preset's pattern and join mode
@@ -216,7 +213,6 @@ export default function App({ nav }) {
     const m = Math.round(st.pitch), W = Math.ceil(grid.width + 2 * m), H = Math.ceil(grid.height + 2 * m), ex = v.export;
     const o = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" fill="none">`, `<g id="Dot field">`];
     if (ex.background) o.push(`<rect id="Background" width="${W}" height="${H}" fill="${C.background}"/>`);
-    if (backD) o.push(`<path id="Grain" d="${backD}" fill="${B.colour}"/>`);
     const paintAttr = C.style === 'outline' ? `fill="none" stroke="${C.dots}" stroke-width="${C.outlineWidth}" stroke-linejoin="round"` : `fill="${C.dots}"`;
     let d = merged.key === geoKey ? merged.d : null;
     if (d == null) d = await (mergeJob.current?.key === geoKey ? mergeJob.current : runMerge(geo, geoKey)).done;
@@ -275,7 +271,6 @@ export default function App({ nav }) {
             <p className="help">{HELP[doc.pattern]}</p>
             <div className="acts">
               <button onClick={() => setDoc(d => ({ ...d, seed: (Math.random() * 1e9) | 0 }))}>Shuffle</button>
-              <button onClick={loadSpiralTiles} title="Square tiles on a ragged spiral over a grainy blob">Spiral tiles look</button>
               <button className={doc.invert ? 'on' : ''} aria-pressed={doc.invert} onClick={() => setDoc(d => ({ ...d, invert: !d.invert }))}>Invert</button>
               {(doc.pattern === 'image' || st.sizeMode === 'image' || userImage) && <button onClick={() => fileRef.current.click()}>{userImage ? 'Replace image' : 'Upload image'}</button>}
               {userImage && <button className={doc.showPhoto ? 'on' : ''} aria-pressed={doc.showPhoto} onClick={() => setDoc(d => ({ ...d, showPhoto: !d.showPhoto }))}>Photo behind</button>}
@@ -292,7 +287,6 @@ export default function App({ nav }) {
           <svg ref={svg} className="dotsvg" viewBox={vb.join(' ')} preserveAspectRatio="xMidYMid meet"
             onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => setHover(-1)}>
             {photo && <image href={userImage} x={vb[0]} y={vb[1]} width={vb[2]} height={vb[3]} preserveAspectRatio="xMidYMid slice" />}
-            {backD && <path d={backD} fill={B.colour} transform={`translate(${-m} ${-m})`} shapeRendering="crispEdges" />}
             {C.style === 'fill' ? (
               <>
                 <defs><mask id="holes" maskUnits="userSpaceOnUse" x={vb[0]} y={vb[1]} width={vb[2]} height={vb[3]}>

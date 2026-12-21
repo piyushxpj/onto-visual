@@ -65,13 +65,12 @@ const styleConfig = join => ({
     style: opts('fill', [['fill', 'Filled'], ['outline', 'Outline']]),
     background: { type: 'color', default: '#2D62EA' }, dots: { type: 'color', default: '#FFFFFF' }, outlineWidth: [1.5, 0.25, 8, 0.25],
   },
-  backdrop: { _collapsed: true, show: false, colour: { type: 'color', default: '#5E9B55' }, coverage: [0.35, 0, 1, 0.01], grain: [3, 1, 12, 1] },
   export: { _collapsed: true, background: true },
 });
 export const STYLE_CFG = Object.fromEntries(Object.keys(DOTS).map(j => [j, styleConfig(j)]));
 const HIDDEN_STYLE = {
   pitch: 22, holeShape: '', holeCorner: 0.35, rotate: 0, rotateJitter: 0, jitter: 0, fillGaps: true, vary: 'both',
-  angle: 90, noiseScale: 3, edgeDepth: 3, bScale: 1.5, bGradient: 0.4, bAngle: 135, bRoughness: 0.8,
+  angle: 90, noiseScale: 3, edgeDepth: 3,
 };
 
 export const defaults = cfg => Object.fromEntries(Object.entries(cfg).filter(([k]) => k !== '_collapsed').map(([k, v]) => [k, Array.isArray(v) ? v[0] : v && typeof v === 'object' ? v.default : v]));
@@ -80,15 +79,15 @@ const fill = (tpl, given) => Object.fromEntries(Object.entries(tpl).map(([k, d])
 
 /* style saved before the controls were simplified (it has a "grid" folder) → today's shape */
 function upgradeStyle(s) {
-  const d = s.dots || {}, z = s.sizing || {}, c = s.colour || {}, b = s.backdrop || {};
+  const d = s.dots || {}, z = s.sizing || {}, c = s.colour || {};
   return {
     dots: { join: d.connect === false ? 'none' : 'grid', layout: s.grid.layout, shape: d.shape, corner: d.corner, bridge: d.bridgeWidth, size: d.size, sizes: z.mode, smallest: z.smallest, hole: d.hole === 'none' ? 0 : d.holeSize ?? 0.6 },
     field: { columns: s.grid.columns, rows: s.grid.rows },
     colour: { ...c, dots: c.style === 'outline' ? c.outline : c.dots },
-    backdrop: b, export: s.export,
+    export: s.export,
     hidden: {
       pitch: s.grid.pitch, holeShape: d.hole === 'none' ? '' : d.hole ?? 'circle', holeCorner: d.holeCorner ?? d.corner, rotate: d.rotate, rotateJitter: d.rotateJitter, jitter: d.jitter, fillGaps: d.fillGaps, vary: z.vary,
-      angle: z.angle, noiseScale: z.noiseScale, edgeDepth: z.edgeDepth, bScale: b.scale, bGradient: b.gradient, bAngle: b.angle, bRoughness: b.roughness,
+      angle: z.angle, noiseScale: z.noiseScale, edgeDepth: z.edgeDepth,
     },
   };
 }
@@ -107,20 +106,8 @@ export function normalise(data) {
     pattern: { [pat]: fill({ ...defaults(PATTERN_CFG[pat]), ...HIDDEN_PATTERN[pat] }, data.pattern?.[pat]), variation: fill(defaults(VARIATION), data.pattern?.variation) },
     style: {
       dots: { ...fill(defaults(cfg.dots), s.dots), join }, field: fill(defaults(cfg.field), s.field), colour: fill(defaults(cfg.colour), s.colour),
-      backdrop: fill(defaults(cfg.backdrop), s.backdrop), export: fill(defaults(cfg.export), s.export), hidden: fill(HIDDEN_STYLE, s.hidden),
+      export: fill(defaults(cfg.export), s.export), hidden: fill(HIDDEN_STYLE, s.hidden),
     },
     edits: data.edits || { key: '', cells: {} },
   };
 }
-
-/* one-click starting point: dark square tiles on a spiral, ragged, over a grainy blob */
-export const SPIRAL_TILES = {
-  pattern: { rings: { form: 'spiral', spacing: 5, thickness: 3, wobble: 0.12, gaps: 0.12, innerGap: 2, centerX: 0.55, wobbleScale: 1.2, gapScale: 1.6 }, variation: { ragged: 0.3, dropout: 0.02 } },
-  style: {
-    dots: { join: 'none', layout: 'square', shape: 'square', size: 0.4, hole: 0, corner: 0.15, sizes: 'same' },
-    field: { columns: 64, rows: 46 },
-    colour: { palette: 'Custom', style: 'fill', background: '#F2E34B', dots: '#1C2A22' },
-    backdrop: { show: true, colour: '#5E9B55', coverage: 0.38, grain: 3 },
-    hidden: { pitch: 14, bScale: 1.4, bGradient: 0.5, bRoughness: 0.6 },
-  },
-};

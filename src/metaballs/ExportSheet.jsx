@@ -39,7 +39,7 @@ export default function ExportSheet({ g, d, at, onClose }) {
       <motion.div className="sheet mbx" role="dialog" aria-modal="true" aria-label="Export" initial={{ opacity: 0, scale: .96 }} animate={{ opacity: 1, scale: 1, transition: IN }} exit={{ opacity: 0, scale: .98, transition: OUT }}>
         <h2>Export</h2>
         <div className="types" role="group" aria-label="File type">
-          {TYPES.map(([k, t, h]) => { const off = still && (k === 'mp4' || k === 'gif'); return <button key={k} disabled={busy || off} aria-pressed={type === k} className={type === k ? 'on' : ''} onClick={() => setType(k)}><b>{t}</b><small>{off ? 'Pick a motion first.' : h}</small></button>; })}
+          {TYPES.map(([k, t, h]) => { const off = still && (k === 'mp4' || k === 'gif'); return <button key={k} disabled={busy || off} aria-pressed={type === k} className={type === k ? 'on' : ''} onClick={() => setType(k)}><b>{t}</b><small>{off ? 'Switch to Animate first.' : h}</small></button>; })}
         </div>
         {type !== 'svg' && Pick({ label: 'Size', value: side, set: setSide, list: [[540, 'Small'], [1080, 'Medium'], [1440, 'Large']] })}
         {type === 'mp4' && Pick({ label: 'Length', value: loops, set: setLoops, list: [1, 2, 4].map(n => [n, `${+(d.loop * n).toFixed(1)}s`]) })}

@@ -2,20 +2,20 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { DialRoot, useDialKitController } from 'dialkit';
 import 'dialkit/styles.css';
 import { motion, AnimatePresence } from 'motion/react';
-import { PATTERNS } from './patterns';
-import { MOTIONS, prepare, draw, framePath, toSVG } from './engine';
-import { COLOURS, DIALS, DOC, HAS_SHAPES, design, dialConfig, mergeDials, normalise, surprise } from './settings';
+import { PATTERNS, FREE } from './patterns';
+import { prepare, draw, framePath, toSVG } from './engine';
+import { COLOURS, DIALS, DOC, HAS_SHAPES, NODES, design, dialConfig, mergeDials, keepMotion, motionsFor, normalise, surprise, usesLinks } from './settings';
 import { Presets } from '../presets';
 import ExportSheet from './ExportSheet';
 
 const EASE_OUT = [0.19, 1, 0.22, 1];
 const KEY = 'metaballs-v1';
 const HELP = {
-  still: 'No movement. Good for saving a picture.',
+  drift: 'Drops wander on their own. They join when they meet and let go as they part.',
+  merge: 'Drops gather into one, hold, then grow apart again.',
   connect: 'Dots join up and let go again, in a ripple.',
+  gather: 'The whole pattern runs into one big drop, then splits.',
   breathe: 'The joints get thinner, then thicker, all together.',
-  flow: 'The whole pattern travels. Round patterns turn.',
-  wave: 'A gentle wave runs through the pattern.',
   appear: 'Dots pop in, join up, then disappear.',
 };
 const load = () => { try { return normalise(JSON.parse(localStorage.getItem(KEY))); } catch { return normalise(null); } };
@@ -26,16 +26,18 @@ export default function App({ nav }) {
   const [start] = useState(load), [doc, setDoc] = useState(start.doc);
   /* dials that are hidden right now keep their last value here */
   const memo_ = useRef(start.dials);
-  const [look, setLook] = useState(start.dials.look.style);
-  const shapes = HAS_SHAPES.has(doc.pattern), outline = look === 'outline';
-  const config = useMemo(() => dialConfig({ shapes, outline, motion: doc.motion }, memo_.current), [shapes, outline, doc.motion]);
+  const [look, setLook] = useState(start.dials.look.style), [loose, setLoose] = useState(start.dials.shape.looseness);
+  const shapes = HAS_SHAPES.has(doc.pattern), outline = look === 'outline', still = doc.mode === 'static', motionNow = still ? 'still' : doc.motion;
+  const links = usesLinks(doc.pattern, motionNow, loose), mix = doc.pattern === 'drops', amount = doc.pattern !== 'duo' && !doc.nodes;
+  const config = useMemo(() => dialConfig({ shapes, outline, motion: motionNow, links, amount, mix }, memo_.current), [shapes, outline, motionNow, links, amount, mix]);
   const dial = useDialKitController('Controls', config, { id: 'metaballs' });
   const dials = mergeDials(memo_.current, dial.values); memo_.current = dials;
   useEffect(() => { setLook(dials.look.style); }, [dials.look.style]);
+  useEffect(() => { setLoose(dials.shape.looseness); }, [dials.shape.looseness]);
 
   const full = { doc, dials }, key = JSON.stringify(full);
   const d = useMemo(() => design(full), [key]);
-  const g = useMemo(() => prepare(d), [d.pattern, d.shape, d.seed, d.amount, d.format]);
+  const g = useMemo(() => prepare(d), [d.pattern, d.shape, d.seed, d.amount, d.format, d.nodes, d.mix]);
   useEffect(() => { try { localStorage.setItem(KEY, key); } catch { /* storage unavailable */ } }, [key]);
 
   /* set everything at once: shown dials now, hidden ones through the memo */
@@ -50,7 +52,7 @@ export default function App({ nav }) {
   const box = useRef(null), canvas = useRef(null), scrub = useRef(null), live = useRef({}), u = useRef(0);
   const [playing, setPlaying] = useState(() => !calm()), [exporting, setExporting] = useState(false);
   live.current = { g, d };
-  const moving = doc.motion !== 'still', run = playing && moving && !exporting;
+  const moving = !still, run = playing && moving && !exporting;
   const paint = () => { const c = canvas.current; if (!c?.width) return; draw(c.getContext('2d'), c.width, live.current.g, live.current.d, live.current.d.motion === 'still' ? 0 : u.current); if (scrub.current) scrub.current.value = u.current; };
   useEffect(() => {
     const fit = () => {
@@ -91,25 +93,45 @@ export default function App({ nav }) {
       </header>
       <main>
         <aside>
-          <section className="top">
-            <h3>Pattern</h3>
-            <PatternGrid value={doc.pattern} onChange={pattern => setDoc(q => ({ ...q, pattern }))} />
-            <div className="acts two">
-              <button onClick={() => setDoc(q => ({ ...q, seed: seed() }))} title="Same settings, new arrangement">Shuffle</button>
-              <button onClick={() => { apply(surprise()); }} title="Random pattern, motion and colours">Surprise me</button>
+          <section className="top make">
+            <div className="seg" role="group" aria-label="What to make">
+              {[['animate', 'Animate'], ['static', 'Static']].map(([k, t]) => (
+                <button key={k} aria-pressed={doc.mode === k} className={doc.mode === k ? 'on' : ''} onClick={() => { setDoc(q => ({ ...q, mode: k })); if (k === 'animate') setPlaying(true); }}>
+                  {doc.mode === k && <motion.span layoutId="mb-mode" className="pill" transition={{ type: 'spring', visualDuration: .25, bounce: 0 }} />}<span className="lbl">{t}</span>
+                </button>
+              ))}
             </div>
           </section>
           <section className="top">
+            <h3>Pattern</h3>
+            <PatternGrid value={doc.pattern} onChange={pattern => setDoc(q => keepMotion({ ...q, pattern }))} />
+            <div className="acts two">
+              <button onClick={() => setDoc(q => ({ ...q, seed: seed() }))} title="Same settings, new arrangement">{still ? 'New pattern' : 'Shuffle'}</button>
+              <button onClick={() => { apply(surprise(doc.mode)); }} title="Random pattern, settings and colours">Surprise me</button>
+            </div>
+          </section>
+          {doc.pattern !== 'duo' && <section className="top nodes">
+            <h3>Nodes</h3>
+            <div className="seg" role="group" aria-label="Number of nodes">
+              {NODES.map(([k, t]) => (
+                <button key={k} aria-pressed={doc.nodes === k} className={doc.nodes === k ? 'on' : ''} onClick={() => setDoc(q => keepMotion({ ...q, nodes: k }))}>
+                  {doc.nodes === k && <motion.span layoutId="mb-nodes" className="pill" transition={{ type: 'spring', visualDuration: .25, bounce: 0 }} />}<span className="lbl">{t}</span>
+                </button>
+              ))}
+            </div>
+            <p className="help">{doc.nodes ? `Just ${doc.nodes} nodes, large and centred.` : 'The whole pattern.'}</p>
+          </section>}
+          {!still && <section className="top">
             <h3>Motion</h3>
             <div className="seg" role="group" aria-label="Motion">
-              {MOTIONS.map(([k, t]) => (
-                <button key={k} aria-pressed={doc.motion === k} className={doc.motion === k ? 'on' : ''} onClick={() => { setDoc(q => ({ ...q, motion: k })); if (k !== 'still' && k !== doc.motion) { u.current = 0; setPlaying(true); } }}>
+              {motionsFor(doc.pattern, doc.nodes).map(([k, t]) => (
+                <button key={k} aria-pressed={doc.motion === k} className={doc.motion === k ? 'on' : ''} onClick={() => { setDoc(q => ({ ...q, motion: k })); if (k !== doc.motion) { u.current = 0; setPlaying(true); } }}>
                   {doc.motion === k && <motion.span layoutId="mb-motion" className="pill" transition={{ type: 'spring', visualDuration: .25, bounce: 0 }} />}<span className="lbl">{t}</span>
                 </button>
               ))}
             </div>
             <p className="help">{HELP[doc.motion]}</p>
-          </section>
+          </section>}
           <section className="top">
             <h3>Colours</h3>
             <div className="chips" role="group" aria-label="Colour pairs">
@@ -123,7 +145,7 @@ export default function App({ nav }) {
           <Presets storeKey="studio-presets-metaballs" tool="metaballs" capture={() => normalise(full)} normalise={normalise} load={apply} thumb={thumb} />
         </aside>
         <div className="stage" ref={box}>
-          <canvas ref={canvas} role="img" aria-label={`${doc.pattern} pattern, ${doc.motion} motion`} />
+          <canvas ref={canvas} role="img" aria-label={`${doc.pattern} pattern, ${still ? 'still' : doc.motion + ' motion'}`} />
           {moving && (
             <div className="transport">
               <button onClick={() => setPlaying(p => !p)} aria-label={playing ? 'Pause' : 'Play'}>{playing ? <Pause /> : <Play />}</button>
@@ -144,7 +166,7 @@ const shown = (config, v) => Object.fromEntries(Object.entries(config).map(([k, 
 const mini = { format: 'square', shape: 'loop', seed: 7, size: 50, fluidity: 45, links: 100, strength: 0, motion: 'still' };
 const CHIP = framePath({ W: 24, H: 24, p: 6.4, pieces: [{ n: [[7.5, 16.5], [12, 12], [16.5, 7.5]], e: [[0, 1], [1, 2]], ph: [0, 0, 0], rnd: [0, 0] }], wrap: [0, 0] }, mini, 0);
 const PatternGrid = memo(function PatternGrid({ value, onChange }) {
-  const pics = useMemo(() => PATTERNS.map(([id]) => { const q = { ...mini, pattern: id, amount: ['burst', 'spiral', 'rings', 'square'].includes(id) ? 9 : 8 }; return framePath(prepare(q), q, 0); }), []);
+  const pics = useMemo(() => PATTERNS.map(([id]) => { const q = { ...mini, pattern: id, amount: FREE.has(id) ? (id === 'drops' ? 6 : 9) : ['burst', 'spiral', 'rings', 'square'].includes(id) ? 9 : 8 }; return framePath(prepare(q), q, 0); }), []);
   return (
     <div className="pats" role="group" aria-label="Pattern">
       {PATTERNS.map(([id, label], i) => (

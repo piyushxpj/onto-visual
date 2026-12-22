@@ -6,6 +6,8 @@
 .mb .dials .dialkit-folder-root > .dialkit-folder-content { margin-top: 0; }
 .mb aside .seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .mb aside .seg button { padding: 0; }
+.mb aside .nodes .seg { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.mb aside .make .seg { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .mb h3 { margin: 0 0 var(--space-10); font-family: var(--font-label); font-size: var(--text-button); font-weight: var(--weight-regular); letter-spacing: var(--tracking-spacious); text-transform: uppercase; }
 .mb button.copy { min-width: 196px; }
 .pats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-6); }
@@ -15,7 +17,7 @@
 .pats button.on { box-shadow: inset 0 0 0 2px var(--color-content-primary); color: var(--color-content-primary); }
 .pats button.on svg { clip-path: inset(2px 2px 0 2px round 6px 6px 0 0); }
 .mb .two button { flex: 1; }
-.chips { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: var(--space-4); }
+.chips { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: var(--space-4); }
 .chips button { height: auto; padding: 2px; border-radius: 9px; box-shadow: none; }
 .chips button.on { box-shadow: 0 0 0 2px var(--color-content-primary); }
 .chips svg { display: block; width: 100%; filter: drop-shadow(0 0 .5px rgba(0, 0, 0, .5)); }

@@ -1,4 +1,4 @@
-import { outline } from './geometry.js';
+import { outline, outlineSized } from './geometry.js';
 import { build, rng, FREE, SINGLE } from './patterns.js';
 import { fieldOutline, share } from './field.js';
 
@@ -14,12 +14,14 @@ const smooth = t => { t = clamp(t); return t * t * t * (t * (t * 6 - 15) + 10); 
 
 /* d.size, fluid, links, strength are 0–100 */
 export function prepare(d) {
-  const [W, H] = FORMATS[d.format] || FORMATS.square, b = build(d.pattern, { W, H, amount: d.amount * (d.format === 'wide' && !SINGLE.has(d.pattern) && !FREE.has(d.pattern) ? 16 / 9 : 1), shape: d.shape, seed: d.seed, nodes: d.nodes, mix: d.mix });
+  const [W, H] = FORMATS[d.format] || FORMATS.square, b = build(d.pattern, { W, H, amount: d.amount * (d.format === 'wide' && !SINGLE.has(d.pattern) && !FREE.has(d.pattern) && d.pattern !== 'own' ? 16 / 9 : 1), shape: d.shape, seed: d.seed, nodes: d.nodes, mix: d.mix, own: d.own });
   return { ...b, W, H, drops: scatterDrops(b, W, H, d.seed) };
 }
 
 /* ---------- free drops: Drift, Merge, Gather and loose stills on any pattern, and every motion on the free patterns ---------- */
 export const usesField = d => FREE.has(d.pattern) || ['drift', 'merge', 'gather'].includes(d.motion) || (d.motion === 'still' && d.loose > 0);
+/* fixed joints matter unless the drops are off on their own */
+export const usesLinks = d => !FREE.has(d.pattern) && !['drift', 'merge', 'gather'].includes(d.motion) && !(d.motion === 'still' && d.loose > 0);
 
 /* Every dot becomes a drop with a home, a team it gathers with, and its own wandering path. Patterns
  * that repeat get copies past the edges that wander exactly alike, so nothing pops in at a border. */
@@ -30,18 +32,18 @@ function scatterDrops(b, W, H, seed) {
   for (const pc of b.pieces) {
     const [px, py] = b.wrap;
     /* long chains gather in teams of up to four neighbours */
-    const team = pc.size || pc.whole || !pc.e.length ? [pc.n.map((_, i) => i)] : [], seen = new Set();
+    const team = pc.whole || !pc.e.length ? [pc.n.map((_, i) => i)] : [], seen = new Set();
     if (!team.length) {
       const next = pc.n.map(() => []); pc.e.forEach(([i, j]) => { next[i].push(j); next[j].push(i); });
       for (const i of pc.n.keys()) { if (seen.has(i)) continue; const t = [i]; seen.add(i); for (let k = 0; k < t.length && t.length < 4; k++) for (const j of next[t[k]]) if (!seen.has(j) && t.length < 4) { seen.add(j); t.push(j); } team.push(t); }
     }
     for (const t of team) {
       const cx = t.reduce((s, i) => s + pc.n[i][0], 0) / t.length, cy = t.reduce((s, i) => s + pc.n[i][1], 0) / t.length;
-      const beat = pc.beat ?? (pc.turn ? 0 : R()), group = path(), own = t.map(path), late = t.map(() => R());
+      const beat = pc.beat ?? (pc.turn ? 0 : R()), group = path(), own = t.map(path), late = t.map(() => R()), quick = R(), alone = pc.whole || pc.turn;
       const [i0, i1] = px ? [Math.floor(-(cx + pad) / px), Math.ceil((W + pad - cx) / px)] : [0, 0], [j0, j1] = py ? [Math.floor(-(cy + pad) / py), Math.ceil((H + pad - cy) / py)] : [0, 0];
       for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
         const dx = i * px, dy = j * py; if (cx + dx < -pad || cx + dx > W + pad || cy + dy < -pad || cy + dy > H + pad) continue;
-        t.forEach((n, k) => out.push({ x: pc.n[n][0] + dx, y: pc.n[n][1] + dy, cx: cx + dx, cy: cy + dy, size: pc.size?.[n] ?? 1, beat, turn: pc.turn || 0, group, own: own[k], late: late[k], solo: t.length < 2 }));
+        t.forEach((n, k) => out.push({ x: pc.n[n][0] + dx, y: pc.n[n][1] + dy, cx: cx + dx, cy: cy + dy, size: pc.size?.[n] ?? 1, beat, turn: pc.turn || 0, group, own: own[k], late: late[k], quick: alone ? 0 : quick, dash: (late[k] * 7.31) % 1 }));
       }
     }
   }
@@ -58,6 +60,7 @@ function fieldPath(g, d, u) {
   const { p } = g, S = d.strength / 100, m = d.motion, free = FREE.has(d.pattern), set = g.pieces[0]?.turn || g.pieces[0]?.beat !== undefined;
   const r0 = p * (free ? .26 + .32 * (d.size / 100) : .3 + .16 * (d.size / 100)), osc = .5 - .5 * Math.cos(TAU * u);
   const roam = (d.nodes || SINGLE.has(d.pattern) ? .65 : 1) * p * (free ? .85 : .5), side = Math.min(g.W, g.H);
+  const turns = o => 1 + Math.floor(o * (d.dash || 0) / 100 * 3.999); // whole laps per loop, so different speeds still meet up at the end
   const walk = m === 'drift' ? roam * S : m === 'still' ? roam * (d.loose / 100) : m === 'gather' ? roam * .3 : m === 'merge' && !set ? p * .12 : 0, drops = [];
   /* Gather: only drops that live on the canvas, slimmed as they pool so the one big drop always fits */
   const list = m === 'gather' ? g.drops.filter(o => o.x >= 0 && o.x < g.W && o.y >= 0 && o.y < g.H) : g.drops;
@@ -65,13 +68,13 @@ function fieldPath(g, d, u) {
   for (const o of list) {
     let { x, y } = o, r = r0 * o.size, loose = 1;
     if (m === 'merge') {
-      const w = gather(frac(u + o.beat)) * S, k = loose = 1 - w, a = TAU * o.turn * smooth(u / .92), c = Math.cos(a), s = Math.sin(a), dx = (x - o.cx) * k, dy = (y - o.cy) * k;
+      const at = frac(u * turns(o.quick) + o.beat), w = gather(at) * S, k = loose = 1 - w, a = TAU * o.turn * smooth(u / .92), c = Math.cos(a), s = Math.sin(a), dx = (x - o.cx) * k, dy = (y - o.cy) * k;
       x = o.cx + dx * c - dy * s; y = o.cy + dx * s + dy * c;
     } else if (m === 'gather') {
       const w = pool(u, o.late) * S; loose = 1 - w; r *= 1 - (1 - slim) * w; x = g.W / 2 + (x - g.W / 2) * loose; y = g.H / 2 + (y - g.H / 2) * loose;
     } else if (m === 'breathe') r *= 1 + .16 * S * Math.sin(TAU * (u + o.late));
     else if (m === 'appear') { const t = frac(u + .3), lag = o.late * .2; r *= t < .5 ? smooth((t - lag) / .28) : 1 - smooth((t - .74 - lag * .3) / .18); }
-    if (walk) { const a = o.group(u), b = o.own(u), q = m === 'gather' ? loose : 1; x += walk * (a[0] * .5 * q + b[0] * loose); y += walk * (a[1] * .5 * q + b[1] * loose); }
+    if (walk) { const a = o.group(u * turns(o.quick)), b = o.own(u * turns(m === 'drift' ? o.dash : 0)), q = m === 'gather' ? loose : 1; x += walk * (a[0] * .5 * q + b[0] * loose); y += walk * (a[1] * .5 * q + b[1] * loose); }
     drops.push({ x, y, r });
   }
   const rho = Math.max(.01, r0 * (d.fluidity / 100) * (free ? 1.1 : .9) * (m === 'breathe' ? 1 - .6 * S * osc : 1));
@@ -99,14 +102,15 @@ export function framePath(g, d, u) {
     });
     /* draw every wrapped copy that can be seen */
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of nodes) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-    x0 -= r; x1 += r; y0 -= r; y1 += r;
+    const big = pc.size ? r * Math.max(...pc.size) : r, rads = pc.size ? pc.size.map(q => q * r) : d.pattern === 'own' ? nodes.map(() => r) : null; x0 -= big; x1 += big; y0 -= big; y1 += big;
     const [px, py] = g.wrap, range = (lo, hi, per, size) => (per ? [Math.ceil((-hi) / per), Math.floor((size - lo) / per)] : [0, 0]);
     const [i0, i1] = range(x0, x1, px, W), [j0, j1] = range(y0, y1, py, H);
     const cut = r * .25; // a piece that only just pokes in would be a stray sliver
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
       const dx = i * px, dy = j * py;
       if (x1 + i * px < cut || x0 + i * px > W - cut || y1 + j * py < cut || y0 + j * py > H - cut) continue;
-      D += outline(dx || dy ? nodes.map(([x, y]) => [x + dx, y + dy]) : nodes, links, r, fl, scale, g.curve);
+      const at = dx || dy ? nodes.map(([x, y]) => [x + dx, y + dy]) : nodes;
+      D += rads ? outlineSized(at, links, rads, fl, scale) : outline(at, links, r, fl, scale, g.curve);
     }
   }
   return D;

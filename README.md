@@ -4,7 +4,7 @@ Three small generative tools in one app, all exporting clean vector SVG you can 
 
 - **Fluid nodes**: blocks joined by smooth, filleted necks into one fluid shape. Use text nodes or shapes only. Patterns: cascade, quote, chain, tree, radial, grid and free. Drag nodes and links, resize any shape, and set each link's route, width, lane or curve.
 - **Dot field**: fields of dots joined by liquid necks (Fluid), perforated grids (Grid) or loose tiles (Separate). Patterns: blobs, rings and spirals, bars, text, shapes, scatter, image and hand-painted, with a short set of controls for spacing, links, size and variation.
-- **Metaballs**: sixteen patterns of dots and drops joined by fluid necks, with simple dials for fluidity, dot size, amount and links. Nodes cuts any pattern down to just 2, 3, 4, 6 or 8. Switch between Static, for still patterns, and Animate, for six looping motions: Drift, Merge, Gather, Breathe, Connect and Appear. Export as GIF or MP4 (rendered frame by frame in the browser), or as PNG and SVG.
+- **Metaballs**: sixteen patterns of dots and drops joined by fluid necks, with simple dials for fluidity, dot size, amount and links. Nodes cuts any pattern down to just 2, 3, 4, 6 or 8. Dot sizes can be equal or random, each motion has its own speed, and you can draw your own pattern on a grid and repeat it. Switch between Static, for still patterns, and Animate, for six looping motions: Drift, Merge, Gather, Breathe, Connect and Appear. Export as GIF or MP4 (rendered frame by frame in the browser), or as PNG and SVG.
 
 Built with React, Vite, [DialKit](https://www.npmjs.com/package/dialkit), Motion, paper.js, gifenc and Mediabunny, styled with the Agentic design system.
 

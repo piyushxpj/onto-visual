@@ -60,7 +60,23 @@ function grow(R, cols, rows, sizes, dirs, okDir) {
 /* `size` is each drop's radius relative to the Dot Size dial, `team` the drops that gather into one */
 /* mix 0 = all drops alike, 50 = natural, 100 = tiny to huge */
 const mixed = (v, mix = 50) => Math.max(.35, 1.2 + (v - 1.2) * (mix / 50));
+/* a hand-drawn pattern: dots on whole grid spots round the centre, split into its joined-up parts.
+ * tiles 1 = drawn once, 2 or 3 = repeated that many times across and down */
+export const gridStep = (W, H, amount) => Math.min(W, H) / amount;
+function drawn({ W, H, amount, own }) {
+  const t = own.tiles || 1, p = gridStep(W, H, amount) / t, wrap = t > 1 ? [W / t, H / t] : [0, 0], ox = t > 1 ? W / t / 2 : W / 2, oy = t > 1 ? H / t / 2 : H / 2;
+  const next = own.n.map(() => []), part = new Array(own.n.length).fill(-1), pieces = []; own.e.forEach(([a, b]) => { next[a].push(b); next[b].push(a); });
+  own.n.forEach((_, i) => {
+    if (part[i] >= 0) return; const l = [i]; part[i] = pieces.length;
+    for (let k = 0; k < l.length; k++) for (const j of next[l[k]]) if (part[j] < 0) { part[j] = pieces.length; l.push(j); }
+    const at = new Map(l.map((q, k) => [q, k]));
+    pieces.push({ n: l.map(q => [ox + own.n[q][0] * p, oy + own.n[q][1] * p]), e: own.e.filter(([a]) => at.has(a)).map(([a, b]) => [at.get(a), at.get(b)]) });
+  });
+  return { p, pieces, wrap };
+}
+
 const BUILD = {
+  own: drawn,
   drops({ W, H, amount, seed, mix }) {
     const p = Math.sqrt(W * H) / amount, R = rng(seed), n = Math.max(3, Math.round((amount * amount) / 5.2)), at = [], pieces = [];
     const far = (a, b) => { const x = Math.abs(a[0] - b[0]) % W, y = Math.abs(a[1] - b[1]) % H; return Math.hypot(Math.min(x, W - x), Math.min(y, H - y)); };
@@ -211,7 +227,7 @@ function few(id, o) {
       for (let t = 0; i && t < 40; t++) { const k = (R() * i) | 0, a = R() * Math.PI * 2, d = (size[i] + size[k]) * p * (.4 + R() * .12), q = [n[k][0] + d * Math.cos(a), n[k][1] + d * Math.sin(a)], room = Math.min(p, ...n.map((m, j) => (j === k ? 1e9 : Math.hypot(m[0] - q[0], m[1] - q[1]) - (size[i] + size[j]) * p * .38))) - .25 * Math.hypot(...q); if (room > bv) { bv = room; best = q; } }
       n.push(best);
     }
-    return fit({ p, pieces: [{ n, size, e: [], beat: 0 }], wrap: [0, 0] }, W, H);
+    return fit({ p, pieces: [{ n, size, e: [], beat: 0, whole: true }], wrap: [0, 0] }, W, H);
   }
   const b = BUILD[id]({ ...o, amount: 10 }), next = b.pieces.map(pc => { const l = pc.n.map(() => []); pc.e.forEach(([i, j]) => { l[i].push(j); l[j].push(i); }); return l; });
   const roomy = b.pieces.map((_, i) => i).filter(i => b.pieces[i].n.length >= N), left = new Set(b.pieces.keys()), n = [], e = [];
@@ -233,8 +249,14 @@ function fit(b, W, H) {
 }
 
 export function build(id, o) {
-  const b = o.nodes && (id === 'drops' || !FREE.has(id)) ? few(id, o) : BUILD[id](o), W = o.W, H = o.H, R0 = Math.hypot(W, H) / 2;
+  const b = o.nodes && id !== 'own' && (id === 'drops' || !FREE.has(id)) ? few(id, o) : BUILD[id](o), W = o.W, H = o.H, R0 = Math.hypot(W, H) / 2;
   /* per-dot place in the ripple (0–1, continuous across the wrap) and a stable random number per link */
+  /* random sizes: every dot its own, never so big that two neighbours run together by accident */
+  const RS = rng((o.seed ^ 0x3c6ef372) | 0), free = FREE.has(id);
+  if (o.mix > 0 && id !== 'drops') for (const pc of b.pieces) {
+    pc.size = pc.n.map(() => { const v = RS() * 2 - 1; return free ? Math.max(.3, 1 + v * .75 * (o.mix / 100)) : Math.max(.3, 1 + Math.min(.38, (v > 0 ? v * .5 : v) * (o.mix / 100))); });
+    if (pc.turn) pc.turn = id === 'duo' ? 1 : 0; // unlike drops only match up again after a full turn
+  }
   b.pieces.forEach((pc, i) => {
     pc.ph = pc.n.map(([x, y]) => (b.radial ? Math.hypot(x - W / 2, y - H / 2) / R0 : x / (b.wrap[0] || W) + y / (b.wrap[1] || H)));
     pc.rnd = pc.e.map((_, j) => { const k = pc.key ? pc.key(j) : j; return rng(((o.seed + 1) * 7919) ^ ((pc.key ? 0 : i + 1) * 104729) ^ (k * 15485863))(); });

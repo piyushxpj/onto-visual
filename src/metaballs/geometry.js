@@ -97,3 +97,74 @@ function tip(p, h, r) {
   const at = (u, v) => f2(p[0] + u * ux - v * uy) + ' ' + f2(p[1] + u * uy + v * ux), F = f2(f), C = f2(cap);
   return `A${F} ${F} 0 0 1 ${at(x + cap * cx, cap * cy)}A${C} ${C} 0 0 0 ${at(x + cap * cx, -cap * cy)}A${F} ${F} 0 0 1 `;
 }
+
+/* The same idea for dots of different sizes (`rads`, one per dot). One curve cannot reach from a big dot
+ * to a tiny one, so a joint here is a dumbbell: a straight neck of half-thickness t whose shoulders are
+ * fillets of radius q. Every piece is tangent to the next. Each side of a neck fits its own corner. */
+export function outlineSized(nodes, links, rads, fluid, scale) {
+  let D = '';
+  const out = nodes.map(() => []), half = [];
+  for (const e of links) {
+    if (e.k <= 0.001 || fluid <= 0) continue;
+    const A = nodes[e.a], B = nodes[e.b], d = Math.hypot(B[0] - A[0], B[1] - A[1]); if (d <= Math.abs(rads[e.a] - rads[e.b]) + 1e-6) continue;
+    const t = Math.atan2(B[1] - A[1], B[0] - A[0]), h = { a: e.a, b: e.b, d, k: e.k, ta: t, tb: t + Math.PI }, g = { a: e.b, b: e.a, d, k: e.k, ta: t + Math.PI, tb: t };
+    h.twin = g; g.twin = h; half.push(h, g); out[e.a].push(h); out[e.b].push(g);
+  }
+  nodes.forEach((p, i) => {
+    if (out[i].length) return;
+    const q = rads[i] * (scale ? scale[i] : 1); if (q < 0.05) return;
+    const R = f2(q), y = f2(p[1]), x0 = f2(p[0] - q), x1 = f2(p[0] + q);
+    D += `M${x0} ${y}A${R} ${R} 0 0 0 ${x1} ${y}A${R} ${R} 0 0 0 ${x0} ${y}Z`;
+  });
+  for (const list of out) {
+    if (!list.length) continue;
+    list.sort((p, q) => mod(p.ta) - mod(q.ta));
+    list.forEach((h, i) => { const n = list[(i + 1) % list.length], gap = list.length === 1 ? TAU : mod(n.ta - h.ta) || TAU; h.up = gap / 2; n.down = gap / 2; });
+  }
+  /* where a shoulder leaves a dot of radius r: angle, and how far along the neck it ends */
+  const lean = (r, t, q) => Math.asin(Math.min(1, (t + q) / (r + q))), along = (r, t, q) => (r + q) * Math.cos(lean(r, t, q));
+  const room = (r, lim, t, q) => { const s = Math.sin(Math.min(lim, HALF)); return s > .999 ? q : Math.min(q, Math.max(0, (r * s - t) / (1 - s))); };
+  for (const h of half) {
+    const { d } = h, ra = rads[h.a], rb = rads[h.b], m = Math.min(ra, rb), thin = .14 * m, touch = d < ra + rb;
+    h.cut = h.k <= BREAK && !touch;
+    const la = h.cut ? Math.min(h.up, h.down) : h.up, lb = h.cut ? Math.min(h.twin.up, h.twin.down) : h.twin.down;
+    let t = thin + (Math.max(thin, m * .96 * Math.min(1, fluid)) - thin) * Math.max(0, (h.k - BREAK) / (1 - BREAK));
+    t = Math.min(t, .92 * ra * Math.sin(Math.min(la, HALF)), .92 * rb * Math.sin(Math.min(lb, HALF)));
+    const wide = m * (.35 + .8 * fluid); let q = room(rb, lb, t, room(ra, la, t, wide));
+    const fits = (t, q) => along(ra, t, q) + along(rb, t, q) <= d, least = Math.min(q, wide * .3);
+    if (!h.cut && !fits(t, q)) {
+      let lo = least, hi = q;
+      if (fits(t, lo)) { for (let i = 0; i < 22; i++) { const c = (lo + hi) / 2; fits(t, c) ? lo = c : hi = c; } q = lo; }
+      else { q = least; lo = t; hi = m; for (let i = 0; i < 22; i++) { const c = (lo + hi) / 2; fits(c, q) ? hi = c : lo = c; } t = hi; } // dots that overlap: just round the crease
+    }
+    h.t = t; h.q = q; h.al = lean(ra, t, q); h.be = lean(rb, t, q); h.x0 = along(ra, t, q); h.x1 = d - along(rb, t, q);
+    if (h.cut) {
+      /* snapped: a stub with a round end, pulled back into the dot as k goes to 0 */
+      const end = h.x2 = (ra - t) + ((d + ra - rb) / 2 - ra) * (h.k / BREAK);
+      if (end < h.x0) { h.al = Math.acos(Math.min(1, Math.max(-1, (end * end + (ra + q) ** 2 - (t + q) ** 2) / (2 * end * (ra + q))))); h.short = true; }
+    }
+  }
+  const pt = (i, a) => f2(nodes[i][0] + rads[i] * Math.cos(a)) + ' ' + f2(nodes[i][1] + rads[i] * Math.sin(a)), done = new Set();
+  for (const h0 of half) {
+    if (done.has(h0)) continue;
+    let h = h0; D += 'M' + pt(h.a, h.ta + h.al);
+    for (let guard = 0; guard < 20000; guard++) {
+      done.add(h); let node, ang, back; const P = nodes[h.a], ux = Math.cos(h.ta), uy = Math.sin(h.ta), at = (u, v) => f2(P[0] + u * ux - v * uy) + ' ' + f2(P[1] + u * uy + v * ux), Q = f2(h.q), T = f2(h.t), bend = p => (h.q > .02 ? `A${Q} ${Q} 0 0 1 ${p}` : `L${p}`);
+      if (!h.cut) {
+        D += bend(at(h.x0, h.t)) + (h.x1 - h.x0 > .02 ? `L${at(h.x1, h.t)}` : '') + bend(pt(h.b, h.tb - h.be)); node = h.b; ang = h.tb; back = h.be;
+      } else {
+        if (h.short) { /* the round end meets the shoulder directly */
+          const cx = (rads[h.a] + h.q) * Math.cos(h.al), cy = (rads[h.a] + h.q) * Math.sin(h.al), k = h.t / (h.t + h.q), x = h.x2 + (cx - h.x2) * k, y = cy * k;
+          D += bend(at(x, y)) + `A${T} ${T} 0 ${cx < h.x2 ? 1 : 0} 0 ${at(x, -y)}` + bend(pt(h.a, h.ta - h.al));
+        } else D += bend(at(h.x0, h.t)) + `L${at(h.x2, h.t)}A${T} ${T} 0 0 0 ${at(h.x2, -h.t)}L${at(h.x0, -h.t)}` + bend(pt(h.a, h.ta - h.al));
+        node = h.a; ang = h.ta; back = h.al;
+      }
+      let next = null, bd = 99; for (const n of out[node]) { let dl = mod(ang - n.ta); if (dl < 1e-7) dl = TAU; if (dl < bd) { bd = dl; next = n; } }
+      const sw = bd - back - next.al, R = f2(rads[node]);
+      if (sw > 0.002) D += `A${R} ${R} 0 ${sw > Math.PI ? 1 : 0} 0 ${pt(node, next.ta + next.al)}`;
+      h = next; if (h === h0) break;
+    }
+    D += 'Z';
+  }
+  return D;
+}

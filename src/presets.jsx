@@ -1,4 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { XIcon } from 'lucide-react';
+import { cn } from 'cn';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { FieldDescription } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Section } from './ui';
 
 /* ---------- Presets: whole-design snapshots, saved in this browser ----------
  * A preset holds everything needed to get a design back exactly: the pattern, every dial,
@@ -131,40 +138,41 @@ export function Presets({ storeKey, tool, capture, load, thumb, migrate, normali
   };
 
   return (
-    <section className="presets" aria-label="Presets">
-      <div className="ph">
-        <h3>Presets</h3>
-        <span className={'pstate' + (dirty ? ' dirty' : '')}>{active ? (dirty ? 'Unsaved changes' : 'Saved') : 'Not saved yet'}</span>
-      </div>
-      <div className="prow">
-        <input className="pname" value={name} placeholder={active ? active.name : nextName()} aria-label="Preset name"
+    <Section title="Presets" className="relative">
+      <Badge variant={dirty ? 'outline' : 'secondary'} className="absolute top-4 right-4">{active ? (dirty ? 'Unsaved changes' : 'Saved') : 'Not saved yet'}</Badge>
+      <div className="flex gap-2">
+        <Input value={name} placeholder={active ? active.name : nextName()} aria-label="Preset name"
           onChange={e => setName(e.target.value)} onBlur={rename}
           onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (active && !dirty) { rename(); e.currentTarget.blur(); } else saveCurrent(false); } if (e.key === 'Escape') { setName(active?.name || ''); e.currentTarget.blur(); } }} />
-        <button className="pri" onClick={() => saveCurrent(false)} disabled={!!active && !dirty && name.trim() === active.name} title={active ? 'Overwrite this preset with the current design' : 'Save the current design as a preset'}>{active ? 'Save' : 'Save preset'}</button>
-        {active && <button onClick={() => saveCurrent(true)} title="Keep this preset and save the current design as a new one">Save as new</button>}
+        <Button onClick={() => saveCurrent(false)} disabled={!!active && !dirty && name.trim() === active.name} title={active ? 'Overwrite this preset with the current design' : 'Save the current design as a preset'}>{active ? 'Save' : 'Save preset'}</Button>
+        {active && <Button variant="outline" onClick={() => saveCurrent(true)} title="Keep this preset and save the current design as a new one">Save as new</Button>}
       </div>
       {state.items.length > 0 && (
-        <ul className="pgrid">
+        <ul className="-m-1 grid max-h-75 grid-cols-2 gap-2 overflow-y-auto p-1">
           {state.items.map(p => (
-            <li key={p.id}>
-              <button className={'pcard' + (p.id === state.active ? ' on' : '') + (armed === p.id ? ' armed' : '')} onClick={() => pick(p)} title={`Load “${p.name}”`}>
-                <span className="pthumb">{p.thumb ? <img src={p.thumb} alt="" /> : <span className="pnone">No preview</span>}
-                  {armed === p.id && <span className="pwarn">Discard changes?<br />Click again</span>}</span>
-                <span className="plabel">{p.name}</span>
-              </button>
-              <button className={'pdel' + (delArmed === p.id ? ' armed' : '')} onClick={e => del(e, p)} aria-label={`Delete ${p.name}`} title={delArmed === p.id ? 'Click again to delete' : 'Delete'}>
-                {delArmed === p.id ? 'Delete?' : '×'}
-              </button>
+            <li key={p.id} className="group/preset relative">
+              <Button variant="outline" aria-pressed={p.id === state.active} title={`Load “${p.name}”`} onClick={() => pick(p)}
+                className="h-auto w-full flex-col items-stretch gap-0 overflow-hidden p-0 aria-pressed:ring-2 aria-pressed:ring-primary">
+                <span className="relative grid aspect-8/5 place-items-center bg-muted text-xs text-muted-foreground">
+                  {p.thumb ? <img src={p.thumb} alt="" className="size-full object-cover" /> : 'No preview'}
+                  {armed === p.id && <span className="absolute inset-0 grid place-content-center bg-foreground/80 text-background">Discard changes?<br />Click again</span>}
+                </span>
+                <span className="truncate px-2 py-1.5 text-left text-xs">{p.name}</span>
+              </Button>
+              <Button variant={delArmed === p.id ? 'destructive' : 'outline'} size={delArmed === p.id ? 'xs' : 'icon-xs'} onClick={e => del(e, p)} aria-label={`Delete ${p.name}`} title={delArmed === p.id ? 'Click again to delete' : 'Delete'}
+                className={cn('absolute top-1 right-1 bg-background transition-opacity hover:bg-background', delArmed !== p.id && 'opacity-0 group-hover/preset:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100')}>
+                {delArmed === p.id ? 'Delete?' : <XIcon />}
+              </Button>
             </li>
           ))}
         </ul>
       )}
-      <div className="pfoot">
-        <button onClick={exportAll} disabled={!state.items.length}>Export</button>
-        <button onClick={() => fileRef.current.click()}>Import</button>
+      <div className="flex items-center gap-2">
+        <Button variant="outline" size="sm" onClick={exportAll} disabled={!state.items.length}>Export</Button>
+        <Button variant="outline" size="sm" onClick={() => fileRef.current.click()}>Import</Button>
         <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={importFile} />
-        {msg && <span className="pmsg" role="status">{msg}</span>}
+        {msg && <FieldDescription role="status">{msg}</FieldDescription>}
       </div>
-    </section>
+    </Section>
   );
 }

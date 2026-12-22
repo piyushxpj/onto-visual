@@ -1,15 +1,21 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { DialRoot, useDialKitController } from 'dialkit';
 import 'dialkit/styles.css';
-import { motion, AnimatePresence } from 'motion/react';
+import { PauseIcon, PencilIcon, PlayIcon } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { FieldDescription } from '@/components/ui/field';
+import { Slider } from '@/components/ui/slider';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { cn } from 'cn';
 import { PATTERNS, FREE } from './patterns';
 import { prepare, draw, framePath, toSVG, usesLinks } from './engine';
-import { COLOURS, DIALS, DOC, HAS_SHAPES, NODES, design, dialConfig, mergeDials, keepMotion, motionsFor, normalise, sizesOf, SPEEDS, surprise, usesPath, usesSpeedMix } from './settings';
+import { COLOURS, DIALS, DOC, HAS_SHAPES, NODES, design, dialConfig, idleDials, mergeDials, keepMotion, motionsFor, normalise, sizesOf, SPEEDS, surprise, usesPath, usesSpeedMix } from './settings';
 import { addDot, drawSpots, hasDot, removeDot, spotAt, stroke } from './drawing';
 import { Presets } from '../presets';
+import { Choice, CopyButton, Section, STAGE, Studio } from '../ui';
 import ExportSheet from './ExportSheet';
 
-const EASE_OUT = [0.19, 1, 0.22, 1];
 const KEY = 'metaballs-v1';
 const HELP = {
   drift: 'Drops wander on their own. They join when they meet and let go as they part.',
@@ -36,7 +42,7 @@ export default function App({ nav }) {
   const [look, setLook] = useState(start.dials.look.style), [loose, setLoose] = useState(start.dials.shape.looseness);
   const shapes = HAS_SHAPES.has(doc.pattern), outline = look === 'outline', still = doc.mode === 'static', motionNow = still ? 'still' : doc.motion;
   const links = usesLinks({ pattern: doc.pattern, motion: motionNow, loose }), mine = doc.pattern === 'own', sizes = sizesOf(doc), mix = sizes === 'random', amount = doc.pattern !== 'duo' && (mine || !doc.nodes), dash = usesSpeedMix(doc.pattern, doc.motion, doc.nodes, doc.path), route = !still && usesPath(doc.pattern, doc.motion);
-  const config = useMemo(() => dialConfig({ shapes, outline, motion: motionNow, links, amount, mix, dash }, memo_.current), [shapes, outline, motionNow, links, amount, mix, dash]);
+  const config = useMemo(() => dialConfig(still, memo_.current), [still]), idle = idleDials({ shapes, outline, motion: motionNow, links, amount, mix, dash }).join();
   const dial = useDialKitController('Controls', config, { id: 'metaballs' });
   const dials = mergeDials(memo_.current, dial.values); memo_.current = dials;
   useEffect(() => { setLook(dials.look.style); }, [dials.look.style]);
@@ -67,7 +73,7 @@ export default function App({ nav }) {
 
   /* ---------- drawing your own pattern ---------- */
   const [drawing, setDrawing] = useState(false), editing = mine && drawing, undo = useRef([]), drag = useRef(null), over = useRef(null), [, redraw] = useState(0);
-  const setOwn = own => setDoc(q => ({ ...q, own })), remember = o => { undo.current = [...undo.current.slice(-49), o]; };
+  const setOwn = own => setDoc(q => ({ ...q, own })), remember = o => { undo.current = [...undo.current.slice(-49), o]; redraw(n => n + 1); };
   const stepBack = () => { const o = undo.current.pop(); if (o) { setOwn(o); redraw(n => n + 1); } };
   const startDrawing = () => { if (!mine) undo.current = []; go({ pattern: 'own', nodes: 0 }); setDrawing(true); };
   const spot = e => { const b = canvas.current.getBoundingClientRect(); return spotAt(g, d.amount, ((e.clientX - b.left) / b.width) * g.W, ((e.clientY - b.top) / b.height) * g.H); };
@@ -94,7 +100,7 @@ export default function App({ nav }) {
   const [playing, setPlaying] = useState(() => !calm()), [exporting, setExporting] = useState(false);
   live.current = { g, d, sketch };
   const moving = !still, run = playing && moving && !exporting && !editing;
-  const paint = () => { const c = canvas.current, q = live.current.sketch; if (!c?.width) return; if (q) { draw(c.getContext('2d'), c.width, q.g, q.d, 0); drawSpots(c.getContext('2d'), c.width, q.g, q.d.amount, q.d.color, over.current); return; } draw(c.getContext('2d'), c.width, live.current.g, live.current.d, live.current.d.motion === 'still' ? 0 : u.current); if (scrub.current) scrub.current.value = u.current; };
+  const paint = () => { const c = canvas.current, q = live.current.sketch; if (!c?.width) return; if (q) { draw(c.getContext('2d'), c.width, q.g, q.d, 0); drawSpots(c.getContext('2d'), c.width, q.g, q.d.amount, q.d.color, over.current); return; } draw(c.getContext('2d'), c.width, live.current.g, live.current.d, live.current.d.motion === 'still' ? 0 : u.current); scrub.current?.(u.current); };
   useEffect(() => {
     const fit = () => {
       const b = box.current.getBoundingClientRect(), { W, H } = live.current.g, k = Math.max(.05, Math.min((b.width - 64) / W, (b.height - 28 - 72) / H)), c = canvas.current, q = Math.min(2, window.devicePixelRatio || 1);
@@ -121,101 +127,72 @@ export default function App({ nav }) {
   const label = copied || 'Copy SVG for Figma';
 
   return (
-    <div className="app mb">
-      <header>
-        <div className="logo">{nav}</div>
-        <button className={armed ? 'danger' : ''} onClick={reset} onBlur={() => setArmed(false)}>{armed ? 'Click again to reset' : 'Reset'}</button>
-        <button className="copy opt" onClick={copy}>
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.span key={label} initial={{ opacity: 0, y: 6, filter: 'blur(2px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} exit={{ opacity: 0, y: -6, filter: 'blur(2px)' }} transition={{ duration: .2, ease: EASE_OUT }}>{label}</motion.span>
-          </AnimatePresence>
-        </button>
-        <button className="pri" onClick={() => setExporting(true)}>Export</button>
-      </header>
-      <main>
-        <aside>
-          <section className="top make">
-            <div className="seg" role="group" aria-label="What to make">
-              {[['animate', 'Animate'], ['static', 'Static']].map(([k, t]) => (
-                <button key={k} aria-pressed={doc.mode === k} className={doc.mode === k ? 'on' : ''} onClick={() => { setDoc(q => ({ ...q, mode: k })); if (k === 'animate') setPlaying(true); }}>
-                  {doc.mode === k && <motion.span layoutId="mb-mode" className="pill" transition={{ type: 'spring', visualDuration: .25, bounce: 0 }} />}<span className="lbl">{t}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-          <section className="top">
-            <h3>Pattern</h3>
-            <PatternGrid value={doc.pattern} onChange={pattern => { setDrawing(false); latest.current.go({ pattern }); }} />
-            <div className="acts two">
-              <button onClick={() => setDoc(q => ({ ...q, seed: seed() }))} title="Same settings, new arrangement">{still ? 'New pattern' : 'Shuffle'}</button>
-              <button onClick={() => { setDrawing(false); apply(surprise(doc.mode)); }} title="Random pattern, settings and colours">Surprise me</button>
-            </div>
-            <button className={'mine' + (mine ? ' on' : '')} aria-pressed={mine} onClick={startDrawing}><Pencil />Draw your own</button>
-          </section>
-          {mine && <section className="top own">
-            <h3>Your pattern</h3>
-            <p className="help">{editing ? 'Drag across the dots to draw a joined line. Click to add or remove one dot. Drag along a joint to remove it.' : doc.own.n.length ? 'Press Edit to change your drawing.' : 'Nothing drawn yet. Press Edit to start.'}</p>
-            <div className="acts">
-              <button className={editing ? 'pri' : ''} onClick={() => setDrawing(q => !q)}>{editing ? 'Done' : 'Edit'}</button>
-              <button disabled={!editing || !undo.current.length} onClick={stepBack}>Undo</button>
-              <button disabled={!editing || !doc.own.n.length} onClick={() => { remember(doc.own); setOwn({ ...doc.own, n: [], e: [] }); }}>Clear</button>
-            </div>
-            <Pick label="Repeat it" id="mb-tiles" value={doc.own.tiles} set={k => { setOwn({ ...doc.own, tiles: k }); setDrawing(false); }} list={[[1, 'Once'], [2, '2 × 2'], [3, '3 × 3']]} />
-          </section>}
-          <section className="top two-up">
-            <h3>Dot sizes</h3>
-            <Pick label="Dot sizes" id="mb-sizes" value={sizes} set={k => setDoc(q => ({ ...q, sizes: k }))} list={[['equal', 'Equal'], ['random', 'Random']]} />
-          </section>
-          {doc.pattern !== 'duo' && !mine && <section className="top nodes">
-            <h3>Nodes</h3>
-            <div className="seg" role="group" aria-label="Number of nodes">
-              {NODES.map(([k, t]) => (
-                <button key={k} aria-pressed={doc.nodes === k} className={doc.nodes === k ? 'on' : ''} onClick={() => go({ nodes: k })}>
-                  {doc.nodes === k && <motion.span layoutId="mb-nodes" className="pill" transition={{ type: 'spring', visualDuration: .25, bounce: 0 }} />}<span className="lbl">{t}</span>
-                </button>
-              ))}
-            </div>
-            <p className="help">{doc.nodes ? `Just ${doc.nodes} nodes, large and centred.` : 'The whole pattern.'}</p>
-          </section>}
-          {!still && <section className="top">
-            <h3>Motion</h3>
-            <div className="seg" role="group" aria-label="Motion">
-              {motionsFor(doc.pattern, doc.nodes, doc.path).map(([k, t]) => (
-                <button key={k} aria-pressed={doc.motion === k} className={doc.motion === k ? 'on' : ''} onClick={() => { go({ motion: k }); if (k !== doc.motion) { u.current = 0; setPlaying(true); } }}>
-                  {doc.motion === k && <motion.span layoutId="mb-motion" className="pill" transition={{ type: 'spring', visualDuration: .25, bounce: 0 }} />}<span className="lbl">{t}</span>
-                </button>
-              ))}
-            </div>
-            {route && <Pick label="How the dots move" id="mb-path" value={doc.path} set={path => go({ path })} list={[['on', 'Structured'], ['free', 'Unstructured']]} />}
-            <p className="help">{(route && doc.path === 'on' ? ON_PATH : HELP)[doc.motion]}</p>
-          </section>}
-          <section className="top">
-            <h3>Colours</h3>
-            <div className="chips" role="group" aria-label="Colour pairs">
-              {COLOURS.map(([b, p]) => { const on = b === d.background.toUpperCase() && p === d.color.toUpperCase(); return (
-                <button key={b + p} aria-label={`Background ${b}, pattern ${p}`} aria-pressed={on} className={on ? 'on' : ''} onClick={() => dial.setValues({ look: { background: b, pattern: p } })}>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill={b} /><path d={CHIP} fill={p} /></svg>
-                </button>); })}
-            </div>
-          </section>
-          <Dials />
-          <Presets storeKey="studio-presets-metaballs" tool="metaballs" capture={() => normalise(full)} normalise={normalise} load={apply} thumb={thumb} />
-        </aside>
-        <div className="stage" ref={box}>
-          <canvas ref={canvas} {...pen} className={editing ? 'pen' : ''} role="img" aria-label={`${mine ? 'your own' : doc.pattern} pattern, ${still ? 'still' : doc.motion + ' motion'}`} />
-          {editing && !doc.own.n.length && <p className="hint">Drag across the dots to draw</p>}
-          {moving && !editing && (
-            <div className="transport">
-              <button onClick={() => setPlaying(p => !p)} aria-label={playing ? 'Pause' : 'Play'}>{playing ? <Pause /> : <Play />}</button>
-              <input ref={scrub} type="range" min="0" max="0.999" step="0.001" defaultValue="0" aria-label="Place in the loop" onPointerDown={() => setPlaying(false)} onChange={e => { setPlaying(false); u.current = +e.target.value; paint(); }} />
-              <span>{d.loop}s</span>
-            </div>
-          )}
-        </div>
-      </main>
-      <AnimatePresence>{exporting && <ExportSheet g={g} d={d} at={moving ? u.current : 0} onClose={() => setExporting(false)} />}</AnimatePresence>
-    </div>
+    <Studio nav={nav} scroll
+      actions={<>
+        <Button variant={armed ? 'destructive' : 'outline'} onClick={reset} onBlur={() => setArmed(false)}>{armed ? 'Click again to reset' : 'Reset'}</Button>
+        <CopyButton variant="outline" onClick={copy} label={label} />
+        <Button onClick={() => setExporting(true)}>Export</Button>
+      </>}
+      side={<>
+        <Section>
+          <Choice label="What to make" value={doc.mode} options={[['animate', 'Animate'], ['static', 'Static']]} onChange={mode => { setDoc(q => ({ ...q, mode })); if (mode === 'animate') setPlaying(true); }} />
+        </Section>
+        <Section title="Pattern">
+          <PatternGrid value={doc.pattern} onChange={pattern => { setDrawing(false); latest.current.go({ pattern }); }} />
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="outline" onClick={() => setDoc(q => ({ ...q, seed: seed() }))} title="Same settings, new arrangement">{still ? 'New pattern' : 'Shuffle'}</Button>
+            <Button variant="outline" onClick={() => { setDrawing(false); apply(surprise(doc.mode)); }} title="Random pattern, settings and colours">Surprise me</Button>
+            <Button variant={mine ? 'default' : 'outline'} className="col-span-2" aria-pressed={mine} onClick={startDrawing}><PencilIcon data-icon="inline-start" />Draw your own</Button>
+          </div>
+        </Section>
+        {mine && <Section title="Your pattern">
+          <FieldDescription>{editing ? 'Drag across the dots to draw a joined line. Click to add or remove one dot. Drag along a joint to remove it.' : doc.own.n.length ? 'Press Edit to change your drawing.' : 'Nothing drawn yet. Press Edit to start.'}</FieldDescription>
+          <div className="grid grid-cols-3 gap-2">
+            <Button variant={editing ? 'default' : 'outline'} onClick={() => setDrawing(q => !q)}>{editing ? 'Done' : 'Edit'}</Button>
+            <Button variant="outline" disabled={!editing || !undo.current.length} onClick={stepBack}>Undo</Button>
+            <Button variant="outline" disabled={!editing || !doc.own.n.length} onClick={() => { remember(doc.own); setOwn({ ...doc.own, n: [], e: [] }); }}>Clear</Button>
+          </div>
+          <Choice label="Repeat it" value={doc.own.tiles} onChange={k => { setOwn({ ...doc.own, tiles: k }); setDrawing(false); }} options={[[1, 'Once'], [2, '2 × 2'], [3, '3 × 3']]} />
+        </Section>}
+        <Section title="Dot sizes">
+          <Choice label="Dot sizes" value={sizes} onChange={k => setDoc(q => ({ ...q, sizes: k }))} options={[['equal', 'Equal'], ['random', 'Random']]} />
+        </Section>
+        {doc.pattern !== 'duo' && !mine && <Section title="Nodes">
+          <Choice label="Number of nodes" value={doc.nodes} onChange={nodes => go({ nodes })} options={NODES} />
+          <FieldDescription>{doc.nodes ? `Just ${doc.nodes} nodes, large and centred.` : 'The whole pattern.'}</FieldDescription>
+        </Section>}
+        {!still && <Section title="Motion">
+          <Choice label="Motion" value={doc.motion} options={motionsFor(doc.pattern, doc.nodes, doc.path)} columns={3} onChange={k => { go({ motion: k }); u.current = 0; setPlaying(true); }} />
+          {route && <Choice label="How the dots move" value={doc.path} onChange={path => go({ path })} options={[['on', 'Structured'], ['free', 'Unstructured']]} />}
+          <FieldDescription>{(route && doc.path === 'on' ? ON_PATH : HELP)[doc.motion]}</FieldDescription>
+        </Section>}
+        <Section title="Colours">
+          <ColourGrid value={[d.background, d.color].join().toUpperCase()} onChange={([background, pattern]) => dial.setValues({ look: { background, pattern } })} />
+        </Section>
+        <Dials idle={idle} />
+        <Presets storeKey="studio-presets-metaballs" tool="metaballs" capture={() => normalise(full)} normalise={normalise} load={apply} thumb={thumb} />
+      </>}>
+      <div className={cn(STAGE, 'grid place-items-center bg-muted pb-18')} ref={box}>
+        <canvas ref={canvas} {...pen} className={cn('block shadow-md', editing && 'cursor-crosshair touch-none')} role="img" aria-label={`${mine ? 'your own' : doc.pattern} pattern, ${still ? 'still' : doc.motion + ' motion'}`} />
+        {editing && !doc.own.n.length && <Badge variant="secondary" className="pointer-events-none absolute bottom-6">Drag across the dots to draw</Badge>}
+        {moving && !editing && (
+          <div className="absolute bottom-3 flex w-90 max-w-[calc(100%-2rem)] items-center gap-3 rounded-xl bg-popover p-2 pr-4 text-popover-foreground shadow-md ring-1 ring-foreground/10">
+            <Button size="icon" onClick={() => setPlaying(p => !p)} aria-label={playing ? 'Pause' : 'Play'}>{playing ? <PauseIcon /> : <PlayIcon />}</Button>
+            <Scrub to={scrub} onChange={v => { setPlaying(false); u.current = v; paint(); }} />
+            <span className="text-sm text-muted-foreground tabular-nums">{d.loop}s</span>
+          </div>
+        )}
+      </div>
+      <ExportSheet open={exporting} g={g} d={d} at={moving ? u.current : 0} onClose={() => setExporting(false)} />
+    </Studio>
   );
+}
+
+/* the place in the loop; it keeps its own state so that a playing canvas doesn't redraw the whole sidebar */
+function Scrub({ to, onChange }) {
+  const [v, set] = useState(0);
+  useEffect(() => { to.current = q => set(Math.round(q * 1000) / 1000); return () => { to.current = null; }; }, [to]);
+  return <><span id="mb-scrub" className="sr-only">Place in the loop</span><Slider aria-labelledby="mb-scrub" min={0} max={.999} step={.001} value={[v]} onValueChange={q => onChange(Array.isArray(q) ? q[0] : q)} /></>;
 }
 
 /* only the values whose dials exist in this config */
@@ -223,28 +200,37 @@ const shown = (config, v) => Object.fromEntries(Object.entries(config).map(([k, 
 
 const mini = { format: 'square', shape: 'loop', seed: 7, size: 50, fluidity: 45, links: 100, strength: 0, motion: 'still' };
 const CHIP = framePath({ W: 24, H: 24, p: 6.4, pieces: [{ n: [[7.5, 16.5], [12, 12], [16.5, 7.5]], e: [[0, 1], [1, 2]], ph: [0, 0, 0], rnd: [0, 0] }], wrap: [0, 0] }, mini, 0);
+/* a toggle that is a picture: no padding, and a ring when it is the chosen one */
+const TILE = 'h-auto min-w-0 p-0 aria-pressed:bg-transparent aria-pressed:ring-2 aria-pressed:ring-primary';
 const PatternGrid = memo(function PatternGrid({ value, onChange }) {
   const pics = useMemo(() => PATTERNS.map(([id]) => { const q = { ...mini, pattern: id, amount: FREE.has(id) ? (id === 'drops' ? 6 : 9) : ['burst', 'spiral', 'rings', 'square'].includes(id) ? 9 : 8 }; return framePath(prepare(q), q, 0); }), []);
   return (
-    <div className="pats" role="group" aria-label="Pattern">
+    <ToggleGroup aria-label="Pattern" variant="outline" value={[value]} onValueChange={([id]) => id && onChange(id)} className="grid w-full grid-cols-4">
       {PATTERNS.map(([id, label], i) => (
-        <button key={id} aria-pressed={value === id} className={value === id ? 'on' : ''} onClick={() => onChange(id)}>
-          <svg viewBox="0 0 1080 1080" aria-hidden="true"><path d={pics[i]} fill="currentColor" /></svg><span>{label}</span>
-        </button>
+        <ToggleGroupItem key={id} value={id} className={cn(TILE, 'flex-col gap-0 overflow-hidden text-xs font-normal')}>
+          <svg viewBox="0 0 1080 1080" aria-hidden="true" className="size-full"><path d={pics[i]} fill="currentColor" /></svg><span className="pt-1 pb-1.5">{label}</span>
+        </ToggleGroupItem>
       ))}
-    </div>
+    </ToggleGroup>
   );
 }, (a, b) => a.value === b.value);
-const Dials = memo(function Dials() { return <div className="dials"><DialRoot mode="inline" productionEnabled theme="light" /></div>; });
-const Pick = ({ label, id, value, set, list }) => (
-  <div className="seg" role="group" aria-label={label}>
-    {list.map(([k, t]) => (
-      <button key={k} aria-pressed={value === k} className={value === k ? 'on' : ''} onClick={() => set(k)}>
-        {value === k && <motion.span layoutId={id} className="pill" transition={{ type: 'spring', visualDuration: .25, bounce: 0 }} />}<span className="lbl">{t}</span>
-      </button>
+const ColourGrid = ({ value, onChange }) => (
+  <ToggleGroup aria-label="Colour pairs" value={[value]} onValueChange={([v]) => { const hit = COLOURS.find(c => c.join() === v); if (hit) onChange(hit); }} className="grid w-full grid-cols-10 gap-1.5">
+    {COLOURS.map(([b, p]) => (
+      <ToggleGroupItem key={b + p} value={[b, p].join()} aria-label={`Background ${b}, pattern ${p}`} className={cn(TILE, 'rounded-md')}>
+        <svg viewBox="0 0 24 24" aria-hidden="true" className="size-full rounded-md ring-1 ring-foreground/15"><rect width="24" height="24" fill={b} /><path d={CHIP} fill={p} /></svg>
+      </ToggleGroupItem>
     ))}
-  </div>
+  </ToggleGroup>
 );
-const Pencil = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 13.5l.7-3L10.7 3a1.4 1.4 0 0 1 2 0l.3.3a1.4 1.4 0 0 1 0 2l-7.5 7.5z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" /></svg>;
-const Play = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.8v10.4a.6.6 0 0 0 .9.5l8.4-5.2a.6.6 0 0 0 0-1L5.4 2.3a.6.6 0 0 0-.9.5z" fill="currentColor" /></svg>;
-const Pause = () => <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="2.5" width="3.2" height="11" rx="1" fill="currentColor" /><rect x="9.3" y="2.5" width="3.2" height="11" rx="1" fill="currentColor" /></svg>;
+/* DialKit has no disabled state, so the rows named in `idle` are made inert from outside; folders add their rows again when they open */
+const Dials = memo(function Dials({ idle }) {
+  const box = useRef(null);
+  useEffect(() => {
+    const off = new Set(idle.split(',')), mark = () => box.current.querySelectorAll('.dialkit-slider-wrapper, .dialkit-select-row').forEach(row => {
+      const no = off.has(row.querySelector('.dialkit-slider-label, .dialkit-select-label')?.textContent); if (row.inert !== no) row.inert = no;
+    });
+    mark(); const see = new MutationObserver(mark); see.observe(box.current, { childList: true, subtree: true }); return () => see.disconnect();
+  }, [idle]);
+  return <div ref={box} className="dials flat border-b"><DialRoot mode="inline" productionEnabled theme="light" /></div>;
+});

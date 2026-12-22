@@ -1,8 +1,8 @@
 import { PATTERNS, SHAPES, HAS_SHAPES, FREE } from './patterns';
 import { MOTIONS, FORMATS, hasPath } from './engine';
 
-/* A design = doc (mode, pattern, motion, seed) + dials. Static keeps the chosen motion for later. Only dials that do something right now are shown;
- * the hidden ones keep their last value. */
+/* A design = doc (mode, pattern, motion, seed) + dials. Static keeps the chosen motion for later. Looseness belongs to Static and
+ * the motion dials to Animate; every other dial always shows, disabled while it would do nothing. */
 export const DOC = { mode: 'animate', pattern: 'drops', motion: 'drift', path: 'on', seed: 7, nodes: 0, sizes: 'auto', speeds: {}, own: { n: [], e: [], tiles: 1 } };
 /* Speed 1 is a 20 second loop, 2 is 10 seconds… Each motion remembers its own */
 export const SPEEDS = { drift: 1, merge: 2, gather: 2, breathe: 4, connect: 4, appear: 4 };
@@ -26,22 +26,25 @@ export const keepMotion = doc => (motionsFor(doc.pattern, doc.nodes, doc.path).s
 export const sizesOf = doc => (doc.sizes === 'auto' ? (doc.pattern === 'drops' ? 'random' : 'equal') : doc.sizes);
 export const usesSpeedMix = (pattern, motion, nodes, path) => motion === 'drift' || (motion === 'merge' && (pairsUp(pattern, nodes, path) || (!nodes && pattern !== 'duo' && pattern !== 'circle')));
 
-export function dialConfig({ shapes, outline, motion, links, amount, mix, dash }, v) {
+export function dialConfig(still, v) {
   const s = v.shape, m = v.motion, l = v.look;
   return {
     shape: {
-      ...(shapes && { shape: { type: 'select', options: opt(SHAPES), default: s.shape } }),
-      fluidity: [s.fluidity, 0, 100, 1], dotSize: [s.dotSize, 0, 100, 1], ...(amount && { amount: [s.amount, 5, 24, 1] }), ...(mix && { sizeMix: [s.sizeMix, 0, 100, 1] }), ...(motion === 'still' && { looseness: [s.looseness, 0, 100, 1] }), ...(links && { connected: [s.connected, 0, 100, 1] }),
+      shape: { type: 'select', options: opt(SHAPES), default: s.shape },
+      fluidity: [s.fluidity, 0, 100, 1], dotSize: [s.dotSize, 0, 100, 1], amount: [s.amount, 5, 24, 1], sizeMix: [s.sizeMix, 0, 100, 1], ...(still && { looseness: [s.looseness, 0, 100, 1] }), connected: [s.connected, 0, 100, 1],
     },
-    ...(motion !== 'still' && { motion: { speed: [m.speed, .5, 10, .25], ...(dash && { speedMix: [m.speedMix, 0, 100, 1] }), ...(USES_STRENGTH.has(motion) && { strength: [m.strength, 10, 100, 1] }) } }),
+    ...(!still && { motion: { speed: [m.speed, .5, 10, .25], speedMix: [m.speedMix, 0, 100, 1], strength: [m.strength, 10, 100, 1] } }),
     look: {
       style: { type: 'select', options: opt([['fill', 'Filled'], ['outline', 'Outlined']]), default: l.style },
-      ...(outline && { lineThickness: [l.lineThickness, 1, 20, .5] }),
+      lineThickness: [l.lineThickness, 1, 20, .5],
       pattern: { type: 'color', default: l.pattern }, background: { type: 'color', default: l.background },
     },
     canvas: { format: { type: 'select', options: opt(FORMAT_LABELS), default: v.canvas.format } },
   };
 }
+
+/* the dials, by label, that do nothing with these choices */
+export const idleDials = ({ shapes, outline, motion, links, amount, mix, dash }) => Object.entries({ Shape: shapes, Amount: amount, 'Size Mix': mix, Connected: links, 'Line Thickness': outline, 'Speed Mix': dash, Strength: USES_STRENGTH.has(motion) }).filter(q => !q[1]).map(q => q[0]);
 
 /* 0 = the whole pattern */
 export const NODES = [[2, '2'], [3, '3'], [4, '4'], [6, '6'], [8, '8'], [0, 'All']];

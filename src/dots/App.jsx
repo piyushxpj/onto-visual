@@ -1,19 +1,20 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { DialRoot, useDialKitController } from 'dialkit';
 import 'dialkit/styles.css';
-import { motion, AnimatePresence } from 'motion/react';
 import * as D from './engine';
 import { PATTERN_CFG, PCFG, PALETTES, STYLE_CFG, normalise } from './settings';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { FieldDescription } from '@/components/ui/field';
+import { Toggle } from '@/components/ui/toggle';
 import { Presets, thumbnail } from '../presets';
+import { Choice, CodeDialog, CopyButton, Section, STAGE, Studio } from '../ui';
 
 /* ─────────────────────────────────────────────────────────
  * MOTION STORYBOARD
  *  everything on the canvas      instant: sliders, painting and shuffles are 1:1
  *  copy button                   label swaps with 2px blur crossfade, 200ms
- *  code sheet                    scale .96 → 1 + fade, 200ms in / 150ms out
  * ───────────────────────────────────────────────────────── */
-const EASE_OUT = [0.19, 1, 0.22, 1]; // --ease-out-expo (Agentic motion token)
-const IN = { duration: 0.3, ease: EASE_OUT }, OUT = { duration: 0.15, ease: EASE_OUT };
 
 const PATTERNS = [['blobs', 'Blobs'], ['rings', 'Rings'], ['bars', 'Bars'], ['text', 'Text'], ['shape', 'Shape'], ['scatter', 'Scatter'], ['image', 'Image'], ['paint', 'Paint']];
 const HELP = {
@@ -26,6 +27,7 @@ const HELP = {
   image: 'Dark areas of the image become dots. Upload your own, or use the sample.',
   paint: 'Start empty or full and paint by hand.',
 };
+const HINTS = ['Click or drag to paint dots on and off', 'Shift-drag erases', 'Hold D or H and drag to tune size, hole'];
 const SINGLE = new Set(['Archivo Black', 'DM Serif Display', 'Rubik Mono One']);
 const fontLinks = {};
 function loadFont(name, weight) {
@@ -242,48 +244,35 @@ export default function App({ nav }) {
   const outerD = geo.outer.join('') + geo.bridges.join('') + geo.fills.join('');
   const holesD = geo.holes.join('');
   const photo = doc.showPhoto && userImage;
-  const label = copied === 'busy' ? 'Merging dots…' : copied === 'done' ? 'Copied — paste in Figma' : 'Copy SVG for Figma';
+  const label = copied === 'busy' ? 'Merging dots…' : copied === 'done' ? 'Copied, paste in Figma' : 'Copy SVG for Figma';
 
   return (
-    <div className="app">
-      <header>
-        <div className="logo">{nav ?? <><Mark />Dot field</>}</div>
-        <button className={armed ? 'danger' : ''} onClick={resetAll} onBlur={() => setArmed(false)} aria-label="Reset all settings">{armed ? 'Click again to reset' : 'Reset'}</button>
-        <button className="opt" onClick={() => undo(true)}>Undo</button>
-        <button className="opt" onClick={viewSVG}>View SVG</button>
-        <button className="pri copy" onClick={copySVG} disabled={copied === 'busy'}>
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.span key={label} initial={{ opacity: 0, y: 6, filter: 'blur(2px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} exit={{ opacity: 0, y: -6, filter: 'blur(2px)' }} transition={{ duration: 0.2, ease: EASE_OUT }}>{label}</motion.span>
-          </AnimatePresence>
-        </button>
-      </header>
-      <main>
-        <aside>
-          <section className="top">
-            <div className="seg" role="tablist" aria-label="Pattern">
-              {PATTERNS.map(([k, t]) => (
-                <button key={k} role="tab" aria-selected={doc.pattern === k} className={doc.pattern === k ? 'on' : ''} onClick={() => setDoc(d => ({ ...d, pattern: k }))}>
-                  {doc.pattern === k && <motion.span layoutId="pat" className="pill" transition={{ type: 'spring', visualDuration: 0.25, bounce: 0 }} />}
-                  <span className="lbl">{t}</span>
-                </button>
-              ))}
-            </div>
-            <p className="help">{HELP[doc.pattern]}</p>
-            <div className="acts">
-              <button onClick={() => setDoc(d => ({ ...d, seed: (Math.random() * 1e9) | 0 }))}>Shuffle</button>
-              <button className={doc.invert ? 'on' : ''} aria-pressed={doc.invert} onClick={() => setDoc(d => ({ ...d, invert: !d.invert }))}>Invert</button>
-              {(doc.pattern === 'image' || st.sizeMode === 'image' || userImage) && <button onClick={() => fileRef.current.click()}>{userImage ? 'Replace image' : 'Upload image'}</button>}
-              {userImage && <button className={doc.showPhoto ? 'on' : ''} aria-pressed={doc.showPhoto} onClick={() => setDoc(d => ({ ...d, showPhoto: !d.showPhoto }))}>Photo behind</button>}
-              {userImage && <button onClick={() => { setUserImage(null); store.set('dot-field-image', null); }}>Remove image</button>}
-              {editCount > 0 && <button onClick={clearEdits}>Clear {editCount} painted</button>}
-              <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
-            </div>
-          </section>
-          <Presets storeKey="studio-presets-dots" tool="dot-field" capture={capture} normalise={normalise} load={loadPreset} thumb={() => thumbnail(svg.current, C.background)} />
-          <Dials />
-        </aside>
+    <Studio nav={nav ?? <Mark />}
+      actions={<>
+        <Button variant={armed ? 'destructive' : 'outline'} onClick={resetAll} onBlur={() => setArmed(false)}>{armed ? 'Click again to reset' : 'Reset'}</Button>
+        <Button variant="outline" className="max-[820px]:hidden" onClick={() => undo(true)}>Undo</Button>
+        <Button variant="outline" className="max-[820px]:hidden" onClick={viewSVG}>View SVG</Button>
+        <CopyButton onClick={copySVG} disabled={copied === 'busy'} label={label} />
+      </>}
+      side={<>
+        <Section>
+          <Choice label="Pattern" value={doc.pattern} onChange={pattern => setDoc(d => ({ ...d, pattern }))} options={PATTERNS} columns={4} />
+          <FieldDescription>{HELP[doc.pattern]}</FieldDescription>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={() => setDoc(d => ({ ...d, seed: (Math.random() * 1e9) | 0 }))}>Shuffle</Button>
+            <Toggle variant="outline" size="sm" pressed={!!doc.invert} onPressedChange={invert => setDoc(d => ({ ...d, invert }))}>Invert</Toggle>
+            {(doc.pattern === 'image' || st.sizeMode === 'image' || userImage) && <Button variant="outline" size="sm" onClick={() => fileRef.current.click()}>{userImage ? 'Replace image' : 'Upload image'}</Button>}
+            {userImage && <Toggle variant="outline" size="sm" pressed={!!doc.showPhoto} onPressedChange={showPhoto => setDoc(d => ({ ...d, showPhoto }))}>Photo behind</Toggle>}
+            {userImage && <Button variant="outline" size="sm" onClick={() => { setUserImage(null); store.set('dot-field-image', null); }}>Remove image</Button>}
+            {editCount > 0 && <Button variant="outline" size="sm" onClick={clearEdits}>Clear {editCount} painted</Button>}
+            <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
+          </div>
+        </Section>
+        <Presets storeKey="studio-presets-dots" tool="dot-field" capture={capture} normalise={normalise} load={loadPreset} thumb={() => thumbnail(svg.current, C.background)} />
+        <Dials />
+      </>}>
 
-        <div className="stage" style={{ backgroundColor: C.background }}>
+        <div className={STAGE} style={{ backgroundColor: C.background }}>
           <svg ref={svg} className="dotsvg" viewBox={vb.join(' ')} preserveAspectRatio="xMidYMid meet"
             onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => setHover(-1)}>
             {photo && <image href={userImage} x={vb[0]} y={vb[1]} width={vb[2]} height={vb[3]} preserveAspectRatio="xMidYMid slice" />}
@@ -299,33 +288,22 @@ export default function App({ nav }) {
             )}
             {hover >= 0 && grid.cells[hover] && <circle className="hovercell" cx={grid.cells[hover].x} cy={grid.cells[hover].y} r={st.pitch * 0.5} strokeWidth={Math.max(1, st.pitch / 14)} />}
           </svg>
-          <div className="stat">{st.cols} × {st.rows} {st.layout === 'hex' ? 'hex ' : ''}grid · {geo.count} dots{editCount ? ` · ${editCount} painted` : ''}</div>
-          <div className="hint"><span>Click or drag to paint dots on and off</span><span>Shift-drag erases</span><span>Hold D or H and drag to tune size, hole</span></div>
+          <Badge variant="secondary" className="pointer-events-none absolute right-3 bottom-3">{st.cols} × {st.rows} {st.layout === 'hex' ? 'hex ' : ''}grid · {geo.count} dots{editCount ? ` · ${editCount} painted` : ''}</Badge>
+          <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-wrap gap-1.5 max-[820px]:hidden">{HINTS.map(t => <Badge key={t} variant="secondary">{t}</Badge>)}</div>
         </div>
-      </main>
-
-      <AnimatePresence>
-        {code != null && (
-          <motion.div className="scrim" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: IN }} exit={{ opacity: 0, transition: OUT }} onPointerDown={e => e.target === e.currentTarget && setCode(null)}>
-            <motion.div className="sheet" role="dialog" aria-label="SVG code" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1, transition: IN }} exit={{ opacity: 0, scale: 0.98, transition: OUT }}>
-              <h2>SVG code</h2>
-              <textarea readOnly value={code} spellCheck={false} onFocus={e => e.target.select()} autoFocus />
-              <div className="acts"><button className="pri" onClick={async () => { try { await navigator.clipboard.writeText(code); setCopied('done'); setTimeout(() => setCopied(''), 1600); } catch { /* select-all fallback stays */ } }}>Copy</button><button onClick={() => setCode(null)}>Close</button></div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+      <CodeDialog code={code} copied={copied === 'done'} onClose={() => setCode(null)}
+        onCopy={async () => { try { await navigator.clipboard.writeText(code); setCopied('done'); setTimeout(() => setCopied(''), 1600); } catch { /* the code stays up to copy by hand */ } }} />
+    </Studio>
   );
 }
 
 const Dials = memo(function Dials() {
-  return <div className="dials"><DialRoot mode="inline" productionEnabled theme="light" /></div>;
+  return <div className="dials min-h-0 flex-1 overflow-auto max-[820px]:h-[70vh]"><DialRoot mode="inline" productionEnabled theme="light" /></div>;
 });
 
 function Mark() {
   return (
-    <svg viewBox="0 0 44 26" aria-hidden="true" className="mark">
+    <svg viewBox="0 0 44 26" aria-hidden="true" className="w-9">
       {[[6, 7], [18, 7], [30, 7], [18, 19], [30, 19]].map(([x, y]) => <circle key={x + "," + y} cx={x} cy={y} r="4.2" fill="none" stroke="currentColor" strokeWidth="3.2" />)}
     </svg>
   );

@@ -1,5 +1,0 @@
-/* Dot field: canvas bits only; shell comes from styles.css (Agentic Design System) */
-.dotsvg { cursor: crosshair; touch-action: none; }
-.hovercell { fill: none; stroke: var(--color-focus); pointer-events: none; }
-.stat { position: absolute; right: var(--space-12); bottom: var(--space-12); font-family: var(--font-label); font-size: var(--text-super-tiny); line-height: var(--leading-tiny); letter-spacing: var(--tracking-spacious); text-transform: uppercase; color: var(--color-content-secondary); background: rgba(255, 255, 255, .92); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .1); border-radius: var(--radius-badge); padding: var(--space-4) var(--space-8); pointer-events: none; }
-button:disabled { cursor: progress; }

@@ -1,8 +1,6 @@
-/* ==========================================================================
-   AGENTIC DESIGN SYSTEM: tokens used by Fluid nodes and Dot field
-   Source of truth: github.com/Pjainss08/agentic-ui  app/globals.css (Figma v1.1/1.2)
-   Copied, not reinvented. Change values there first, then mirror them here.
-   ========================================================================== */
+/* The DialKit panel. This file is the only styling DialKit gets, and it is scoped to .dials so that
+   shadcn/ui, Tailwind's reset and the rest of the studio can't change how the panel looks.
+   Tokens are from the Agentic Design System (github.com/Pjainss08/agentic-ui). */
 
 /* Departure Mono (OFL), the system's label face, shipped with the app */
 @font-face {
@@ -12,10 +10,8 @@
   font-display: swap;
 }
 
-:root {
-  color-scheme: light;
-
-  /* 1. Colour */
+.dials {
+/* 1. Colour */
   --color-bg-primary: #ffffff;
   --color-bg-secondary: #f7f7f7;
   --color-bg-tertiary: #e0e0e0;
@@ -96,15 +92,39 @@
   --duration-press: 150ms;
   --duration-hover: 200ms;
   --duration-enter: 300ms;
+
+  /* what the panel inherits */
+  color: var(--color-content-primary);
+  font: var(--weight-regular) var(--text-small)/var(--leading-small) var(--font-body);
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Composite type (globals.css section 7) */
-.heading-h3 { font-family: var(--font-heading); font-size: var(--text-medium); font-weight: var(--weight-medium); line-height: var(--leading-regular); }
-.label-md { font-family: var(--font-label); font-size: var(--text-button); font-weight: var(--weight-regular); line-height: var(--leading-small); letter-spacing: var(--tracking-spacious); text-transform: uppercase; }
+/* Base rules at the weight DialKit's own stylesheet expects to override: :where() adds none */
+/* …after taking Tailwind's reset and shadcn's defaults back off everything in the panel */
+.dials { tab-size: 8; text-size-adjust: auto; -webkit-text-size-adjust: auto; -webkit-tap-highlight-color: revert; }
+:where(.dials *) { border: revert; outline: revert; margin: revert; padding: revert; background: revert; color: revert; font: revert; letter-spacing: revert; border-radius: revert; opacity: revert; appearance: revert; vertical-align: revert; tab-size: revert; -webkit-tap-highlight-color: revert; }
+:where(.dials *)::before, :where(.dials *)::after { border: revert; outline: revert; }
+:where(.dials svg) { display: revert; }
+:where(.dials) * { box-sizing: border-box; min-width: 0; }
+:where(.dials) button { font-family: var(--font-body); font-size: var(--text-small); font-weight: var(--weight-medium); line-height: var(--leading-small); height: 40px; padding: 0 var(--space-16); border-radius: var(--radius-sm); border: 0; background: transparent; color: var(--color-content-primary); box-shadow: inset 0 0 0 1px var(--color-border-subtle); cursor: pointer; white-space: nowrap; -webkit-tap-highlight-color: transparent; user-select: none;
+  transition: background-color var(--duration-hover) ease, color var(--duration-hover) ease, box-shadow var(--duration-hover) ease, transform var(--duration-press) ease; }
+:where(.dials) button:active:not(:disabled) { transform: scale(0.97); }
+@media (hover: hover) and (pointer: fine) { :where(.dials) button:hover:not(:disabled) { background: var(--color-hover-overlay); box-shadow: inset 0 0 0 1px var(--color-border-medium); } }
+:where(.dials) :is(button, input, select, textarea, a):focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+:where(.dials) button:disabled { opacity: 0.5; cursor: progress; }
 
-/* ==========================================================================
-   DialKit panel mapped onto the system's Slider, Select, Switch and Button
-   ========================================================================== */
+/* Presets has its own section, so the panel's preset bar is hidden */
+.dials .dialkit-panel-toolbar, .dials .dialkit-panel-section-toolbar { display: none; }
+
+/* a dial that would do nothing right now */
+.dials [inert] { opacity: .4; cursor: not-allowed; }
+
+/* Metaballs: the panel sits inside the scrolling sidebar and needs no title */
+.dials.flat .dialkit-root, .dials.flat .dialkit-panel { height: auto; max-height: none; overflow: visible; }
+.dials.flat .dialkit-folder-root > .dialkit-folder-header { display: none; }
+.dials.flat .dialkit-folder-root > .dialkit-folder-content { margin-top: 0; }
+
 .dials .dialkit-root[data-theme="light"] {
   --dial-surface: var(--color-bg-primary);
   --dial-surface-hover: var(--color-bg-primary);

@@ -1,0 +1,80 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/inter/wght.css";
+
+/* shadcn/ui, nova style, neutral */
+@theme inline {
+  --font-sans: "Inter Variable", "Inter", system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+}
+:root {
+  color-scheme: light;
+  --radius: 0.625rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --select: #0968f6; /* selection marks on the canvas */
+}
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  body { @apply bg-background font-sans text-sm text-foreground antialiased; }
+  button:not(:disabled), [role="button"]:not(:disabled) { cursor: pointer; }
+}
+
+/* ---------- Drawing on the stage: SVG marks that Tailwind classes would only clutter ---------- */
+.stage { touch-action: none; }
+.stage > svg { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; }
+.hit { fill: transparent; cursor: grab; }
+.hit:active { cursor: grabbing; }
+.ehit { fill: transparent; stroke: transparent; stroke-width: 16; cursor: pointer; } /* fill too: a click mid-link must land on it */
+.ehit.drag { cursor: grab; }
+.ehit.drag:active { cursor: grabbing; }
+.rsz { fill: var(--background); stroke: var(--select); cursor: nwse-resize; }
+.selring { fill: none; stroke: var(--select); pointer-events: none; }
+.seledge { fill: var(--select); fill-opacity: .22; stroke: var(--select); pointer-events: none; }
+.hovercell { fill: none; stroke: var(--select); pointer-events: none; }
+.dotsvg { cursor: crosshair; }
+/* the text field that sits exactly over a node while its label is edited */
+.node-edit { position: absolute; z-index: 5; border: 2px solid var(--select); border-radius: var(--radius-lg); padding: 0 8px; background: var(--background); color: var(--foreground); text-align: center; outline: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}

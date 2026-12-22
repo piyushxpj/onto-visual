@@ -2,8 +2,18 @@ import { memo, useEffect, useReducer, useRef, useState } from 'react';
 import { DialRoot, useDialKitController } from 'dialkit';
 import 'dialkit/styles.css';
 import { motion, AnimatePresence, useReducedMotion, animate } from 'motion/react';
+import { cn } from 'cn';
 import * as E from './engine';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { FieldDescription } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
+import { Label } from '@/components/ui/label';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Textarea } from '@/components/ui/textarea';
 import { Presets, thumbnail, unflatten } from './presets';
+import { Choice, CodeDialog, CopyButton, Section, STAGE, Studio } from './ui';
 
 /* ─────────────────────────────────────────────────────────
  * MOTION STORYBOARD
@@ -14,7 +24,6 @@ import { Presets, thumbnail, unflatten } from './presets';
  *  drag, sliders, keys  no animation: direct manipulation stays 1:1
  *  inspector           enters 220ms ease-out (y 8 → 0), leaves 150ms
  *  copy button         label swaps with 2px blur crossfade, 200ms
- *  code sheet          scale .96 → 1 + fade, 200ms in / 150ms out
  * ───────────────────────────────────────────────────────── */
 const EASE_OUT = [0.19, 1, 0.22, 1]; // --ease-out-expo (Agentic motion token)
 const IN = { duration: 0.3, ease: EASE_OUT }; // --duration-enter
@@ -405,48 +414,30 @@ export default function App({ nav }) {
   const live = `'${S.font}', Inter, Helvetica, Arial, sans-serif`;
 
   return (
-    <div className="app">
-      <header>
-        <div className="logo">{nav ?? <><Mark />Fluid nodes</>}</div>
-        <button className="opt" onClick={() => undo(true)} aria-label="Undo">Undo</button>
-        <button className="opt" onClick={() => fitTo(G.current)}>Fit</button>
-        <button className="opt" onClick={() => setCode(E.exportSVG(G.current))}>View SVG</button>
-        <button className="pri copy" onClick={copySVG}>
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.span key={copied ? 'y' : 'n'} initial={{ opacity: 0, y: 6, filter: 'blur(2px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} exit={{ opacity: 0, y: -6, filter: 'blur(2px)' }} transition={{ duration: 0.2, ease: EASE_OUT }}>
-              {copied ? 'Copied — paste in Figma' : 'Copy SVG for Figma'}
-            </motion.span>
-          </AnimatePresence>
-        </button>
-      </header>
-      <main>
-        <aside>
-          <section className="top">
-            <div className="mode" role="radiogroup" aria-label="Node content">
-              {[['text', 'Text nodes'], ['shapes', 'Shapes only']].map(([k, t]) => (
-                <button key={k} role="radio" aria-checked={mode === k} className={mode === k ? 'on' : ''} onClick={() => pickMode(k)}>
-                  {mode === k && <motion.span layoutId="mode-pill" className="pill" transition={{ type: 'spring', visualDuration: 0.25, bounce: 0 }} />}
-                  <span className="lbl">{t}</span>
-                </button>
-              ))}
-            </div>
-            <div className="seg" role="tablist" aria-label="Pattern">
-              {PATTERNS.map(([k, t]) => (
-                <button key={k} role="tab" aria-selected={doc.pattern === k} className={doc.pattern === k ? 'on' : ''} onClick={() => pickPattern(k)}>
-                  {doc.pattern === k && <motion.span layoutId="pat" className="pill" transition={{ type: 'spring', visualDuration: 0.25, bounce: 0 }} />}
-                  <span className="lbl">{t}</span>
-                </button>
-              ))}
-            </div>
-            {mode === 'text' && <textarea value={doc.texts[doc.pattern]} onChange={e => onText(e.target.value)} spellCheck={false} aria-label="Node text, one per line" />}
-            <p className="help">{mode === 'shapes' ? SHAPES_HELP : HELP[doc.pattern]}</p>
-            <div className="acts">{(RANDOM.has(doc.pattern) || mode === 'shapes') && <button onClick={shuffle}>Shuffle layout</button>}<button onClick={() => regen({ morph: true, undoable: true })}>Reset layout</button><button onClick={() => addLinked(sel?.t === 'n' ? node(sel.id) : null)}>Add node</button></div>
-          </section>
-          <Presets storeKey="studio-presets-fluid" tool="fluid-nodes" capture={capture} load={loadPreset} thumb={() => thumbnail(svg.current, S.bg)} migrate={migrate} />
-          <Dials />
-        </aside>
+    <Studio nav={nav ?? <Mark />}
+      actions={<>
+        <Button variant="outline" className="max-[820px]:hidden" onClick={() => undo(true)}>Undo</Button>
+        <Button variant="outline" className="max-[820px]:hidden" onClick={() => fitTo(G.current)}>Fit</Button>
+        <Button variant="outline" className="max-[820px]:hidden" onClick={() => setCode(E.exportSVG(G.current))}>View SVG</Button>
+        <CopyButton onClick={copySVG} label={copied ? 'Copied, paste in Figma' : 'Copy SVG for Figma'} />
+      </>}
+      side={<>
+        <Section>
+          <Choice label="Node content" value={mode} onChange={pickMode} options={[['text', 'Text nodes'], ['shapes', 'Shapes only']]} />
+          <Choice label="Pattern" value={doc.pattern} onChange={pickPattern} options={PATTERNS} columns={4} />
+          {mode === 'text' && <Textarea className="field-sizing-fixed h-33 shrink-0 resize-y" value={doc.texts[doc.pattern]} onChange={e => onText(e.target.value)} spellCheck={false} aria-label="Node text, one per line" />}
+          <FieldDescription>{mode === 'shapes' ? SHAPES_HELP : HELP[doc.pattern]}</FieldDescription>
+          <div className="flex flex-wrap gap-2">
+            {(RANDOM.has(doc.pattern) || mode === 'shapes') && <Button variant="outline" size="sm" onClick={shuffle}>Shuffle layout</Button>}
+            <Button variant="outline" size="sm" onClick={() => regen({ morph: true, undoable: true })}>Reset layout</Button>
+            <Button variant="outline" size="sm" onClick={() => addLinked(sel?.t === 'n' ? node(sel.id) : null)}>Add node</Button>
+          </div>
+        </Section>
+        <Presets storeKey="studio-presets-fluid" tool="fluid-nodes" capture={capture} load={loadPreset} thumb={() => thumbnail(svg.current, S.bg)} migrate={migrate} />
+        <Dials />
+      </>}>
 
-        <div className="stage" ref={stage} style={{ backgroundColor: S.bg }}>
+        <div className={STAGE} ref={stage} style={{ backgroundColor: S.bg }}>
           <svg ref={svg} viewBox={vb.join(' ')} preserveAspectRatio="xMidYMid meet" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onDoubleClick={onDbl}>
             {g.comps.map((c, i) => <path key={i} d={c.d} fillRule="evenodd" {...E.paint(c)} />)}
             {S.withText && G.current.nodes.map(n => {
@@ -461,91 +452,81 @@ export default function App({ nav }) {
           </svg>
 
           {edit && (
-            <input className="edit" autoFocus value={edit.value} onFocus={e => e.target.select()}
+            <input className="node-edit" autoFocus value={edit.value} onFocus={e => e.target.select()}
               style={{ left: edit.left, top: edit.top, width: edit.w, height: edit.h, font: `${S.weight} ${Math.max(14, Math.min(40, edit.h * 0.45))}px ${live}` }}
               onChange={e => setEdit({ ...edit, value: e.target.value })} onBlur={() => endEdit(true)}
               onKeyDown={e => { if (e.key === 'Enter') endEdit(true); if (e.key === 'Escape') endEdit(false); e.stopPropagation(); }} aria-label="Edit node text" />
           )}
 
-          <div className={'hint' + (touched ? ' gone' : '')}>
-            <span>Drag nodes and links</span>{mode === 'text' && <span>Double-click to edit</span>}<span>Corner handle resizes</span><span>Shift-click to link</span><span>Tab adds a linked node</span><span>Hold W, F or R and drag to tune</span>
+          <div className={cn('pointer-events-none absolute inset-x-3 top-3 flex flex-wrap gap-1.5 transition-opacity max-[820px]:hidden', touched && 'opacity-0')}>
+            <Badge variant="secondary">Drag nodes and links</Badge>{mode === 'text' && <Badge variant="secondary">Double-click to edit</Badge>}<Badge variant="secondary">Corner handle resizes</Badge><Badge variant="secondary">Shift-click to link</Badge><Badge variant="secondary">Tab adds a linked node</Badge><Badge variant="secondary">Hold W, F or R and drag to tune</Badge>
           </div>
 
           <AnimatePresence>
             {(selNode || selLink) && (
-              <motion.div className="inspector" key={sel.t} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0, transition: IN }} exit={{ opacity: 0, y: 6, transition: OUT }}>
+              <motion.div className="absolute inset-x-3 bottom-4 z-10 mx-auto flex w-fit flex-wrap items-center justify-center gap-1.5 rounded-xl bg-popover p-1.5 text-popover-foreground shadow-md ring-1 ring-foreground/10" key={sel.t} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0, transition: IN }} exit={{ opacity: 0, y: 6, transition: OUT }}>
                 {selNode ? (
                   <>
-                    {mode === 'text' && <input className="itext" value={selNode.text} aria-label="Node text"
+                    {mode === 'text' && <Input className="w-36" value={selNode.text} aria-label="Node text"
                       onFocus={e => (e.target.dataset.before = snap(G.current))}
                       onChange={e => { selNode.text = e.target.value; G.current.dirty = true; bump(); }}
                       onBlur={e => { if (e.target.dataset.before !== snap(G.current)) commit(e.target.dataset.before); }} />}
                     <Num label="W" title="Width" value={selNode.w} auto={selBox?.w} onStart={() => snap(G.current)} onEnd={commit} onChange={x => { if (x == null) delete selNode.w; else selNode.w = Math.max(4, x); G.current.dirty = true; bump(); }} />
                     <Num label="H" title="Height" value={selNode.h} auto={selBox?.h} onStart={() => snap(G.current)} onEnd={commit} onChange={x => { if (x == null) delete selNode.h; else selNode.h = Math.max(4, x); G.current.dirty = true; bump(); }} />
                     <Num label="R" title="Corner radius" value={selNode.r} auto={selBox?.r} onStart={() => snap(G.current)} onEnd={commit} onChange={x => { if (x == null) delete selNode.r; else selNode.r = Math.max(0, x); G.current.dirty = true; bump(); }} />
-                    <label className="sw" title="Group fill"><input type="color" value={selNode.fill || S.fill} onChange={e => { selNode.fill = e.target.value; G.current.dirty = true; bump(); }} /><span>Fill</span></label>
-                    {mode === 'text' && <label className="sw" title="Text colour"><input type="color" value={selNode.ink || S.text} onChange={e => { selNode.ink = e.target.value; G.current.dirty = true; bump(); }} /><span>Text</span></label>}
-                    <button onClick={() => { commit(snap(G.current)); ['fill', 'ink', 'w', 'h', 'r'].forEach(k => delete selNode[k]); bump(); }} title="Back to the global size and colours">Reset</button>
-                    <button onClick={() => addLinked(selNode)}>Add</button>
-                    <button className="danger" onClick={delSel}>Delete</button>
+                    <Swatch title="Group fill" label="Fill" value={selNode.fill || S.fill} onChange={e => { selNode.fill = e.target.value; G.current.dirty = true; bump(); }} />
+                    {mode === 'text' && <Swatch title="Text colour" label="Text" value={selNode.ink || S.text} onChange={e => { selNode.ink = e.target.value; G.current.dirty = true; bump(); }} />}
+                    <Button variant="outline" onClick={() => { commit(snap(G.current)); ['fill', 'ink', 'w', 'h', 'r'].forEach(k => delete selNode[k]); bump(); }} title="Back to the global size and colours">Reset</Button>
+                    <Button variant="outline" onClick={() => addLinked(selNode)}>Add</Button>
+                    <Button variant="destructive" onClick={delSel}>Delete</Button>
                   </>
                 ) : (
                   <>
-                    <select value={selLink.route || 'auto'} aria-label="Route" onChange={e => { commit(snap(G.current)); selLink.route = e.target.value; delete selLink.ax; delete selLink.bend; bump(); }}>
-                      {ROUTES.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
-                    </select>
+                    <NativeSelect value={selLink.route || 'auto'} aria-label="Route" onChange={e => { commit(snap(G.current)); selLink.route = e.target.value; delete selLink.ax; delete selLink.bend; bump(); }}>
+                      {ROUTES.map(([k, t]) => <NativeSelectOption key={k} value={k}>{t}</NativeSelectOption>)}
+                    </NativeSelect>
                     <Num label="Width" title="Link width (blank = Neck Width)" value={selLink.w} auto={S.neck} onStart={() => snap(G.current)} onEnd={commit} onChange={x => { if (x == null) delete selLink.w; else selLink.w = Math.max(1, x); G.current.dirty = true; bump(); }} />
                     {selEdge?.axis === 'bend'
                       ? <Num label="Bend" title="How far the curve bows sideways (or drag the link)" value={selLink.bend} auto={0} onStart={() => snap(G.current)} onEnd={commit} onChange={x => { if (x == null) delete selLink.bend; else selLink.bend = x; bump(); }} />
                       : selEdge?.axis && <Num label="Lane" title="Where the bar runs (or drag the link)" value={selLink.ax} auto={Math.round(selEdge.at)} onStart={() => snap(G.current)} onEnd={commit} onChange={x => { if (x == null) delete selLink.ax; else { selLink.ax = x; selLink.route = selEdge.r; } bump(); }} />}
-                    <button onClick={() => { commit(snap(G.current)); selLink.route = 'auto'; ['ax', 'w', 'bend'].forEach(k => delete selLink[k]); bump(); }}>Reset</button>
-                    <button className="danger" onClick={delSel}>Delete link</button>
+                    <Button variant="outline" onClick={() => { commit(snap(G.current)); selLink.route = 'auto'; ['ax', 'w', 'bend'].forEach(k => delete selLink[k]); bump(); }}>Reset</Button>
+                    <Button variant="destructive" onClick={delSel}>Delete link</Button>
                   </>
                 )}
               </motion.div>
             )}
           </AnimatePresence>
         </div>
-      </main>
-
-      <AnimatePresence>
-        {code != null && (
-          <motion.div className="scrim" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: IN }} exit={{ opacity: 0, transition: OUT }} onPointerDown={e => e.target === e.currentTarget && setCode(null)}>
-            <motion.div className="sheet" role="dialog" aria-label="SVG code" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1, transition: IN }} exit={{ opacity: 0, scale: 0.98, transition: OUT }}>
-              <h2>SVG code</h2>
-              <textarea readOnly value={code} spellCheck={false} onFocus={e => e.target.select()} autoFocus />
-              <div className="acts"><button className="pri" onClick={copySVG}>{copied ? 'Copied' : 'Copy'}</button><button onClick={() => setCode(null)}>Close</button></div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+      <CodeDialog code={code} copied={copied} onCopy={copySVG} onClose={() => setCode(null)} />
+    </Studio>
   );
 }
 
 /* Number field with a label; blank means "auto" (shows the computed value as placeholder).
  * One undo step per focus, not per keystroke. */
 function Num({ label, title, value, auto, onChange, onStart, onEnd }) {
-  const before = useRef(null);
+  const before = useRef(null), [draft, setDraft] = useState(null); // what is being typed, before any limit applies
   return (
-    <label className="numf" title={title}>
-      <span>{label}</span>
-      <input type="number" value={value ?? ''} placeholder={auto != null ? String(Math.round(auto)) : 'auto'} aria-label={title}
+    <InputGroup className="w-auto" title={title}>
+      <InputGroupAddon>{label}</InputGroupAddon>
+      <InputGroupInput type="number" className="w-16 flex-none" value={draft ?? value ?? ''} placeholder={auto != null ? String(Math.round(auto)) : 'auto'} aria-label={title}
         onFocus={() => { before.current = onStart(); }}
-        onChange={e => onChange(e.target.value === '' ? null : +e.target.value)}
-        onBlur={() => { if (before.current && before.current !== onStart()) onEnd(before.current); before.current = null; }} />
-    </label>
+        onChange={e => { setDraft(e.target.value); onChange(e.target.value === '' ? null : +e.target.value); }}
+        onBlur={() => { setDraft(null); if (before.current && before.current !== onStart()) onEnd(before.current); before.current = null; }} />
+    </InputGroup>
   );
 }
 
+const Swatch = ({ label, title, ...props }) => <Label title={title} className="px-1 text-muted-foreground"><Input type="color" aria-label={title} className="size-8 cursor-pointer p-1" {...props} /><span className="max-[1100px]:hidden">{label}</span></Label>;
+
 /* The panel subscribes to DialKit itself; memo keeps canvas frames from re-rendering it. */
 const Dials = memo(function Dials() {
-  return <div className="dials"><DialRoot mode="inline" productionEnabled theme="light" /></div>;
+  return <div className="dials min-h-0 flex-1 overflow-auto max-[820px]:h-[70vh]"><DialRoot mode="inline" productionEnabled theme="light" /></div>;
 });
 
 function Mark() {
   return (
-    <svg viewBox="0 0 44 26" aria-hidden="true" className="mark">
+    <svg viewBox="0 0 44 26" aria-hidden="true" className="w-9">
       <rect x="1" y="1" width="22" height="11" rx="5.5" fill="currentColor" />
       <rect x="18" y="14" width="25" height="11" rx="5.5" fill="currentColor" />
       <rect x="18" y="8" width="5" height="10" fill="currentColor" />

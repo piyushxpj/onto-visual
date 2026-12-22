@@ -57,6 +57,7 @@ function grow(R, cols, rows, sizes, dirs, okDir) {
   return out;
 }
 
+import { circleTrack, lineTrack } from './tracks.js';
 /* `size` is each drop's radius relative to the Dot Size dial, `team` the drops that gather into one */
 /* mix 0 = all drops alike, 50 = natural, 100 = tiny to huge */
 const mixed = (v, mix = 50) => Math.max(.35, 1.2 + (v - 1.2) * (mix / 50));
@@ -101,17 +102,17 @@ const BUILD = {
     return { p, pieces, wrap: [W, H] };
   },
   duo({ W, H }) {
-    const p = Math.min(W, H) * .4; return { p, pieces: [{ n: [[W / 2 - p * .72, H / 2], [W / 2 + p * .72, H / 2]], e: [], turn: .5 }], wrap: [0, 0] };
+    const p = Math.min(W, H) * .4; return { p, pieces: [{ n: [[W / 2 - p * .72, H / 2], [W / 2 + p * .72, H / 2]], e: [], turn: .5, on: lineTrack([[W / 2 - p * .72, H / 2], [W / 2 + p * .72, H / 2]]), s: [0, p * 1.44] }], wrap: [0, 0] };
   },
   chain({ W, H, amount, nodes }) {
-    const n = nodes || Math.max(2, Math.round(amount / 3)) * 2, m = Math.ceil(n / 2), p = Math.min((W * .8) / n, Math.min(W, H) * .3), x0 = W / 2 - (n * p) / 2, pieces = [];
+    const n = nodes || Math.max(2, Math.round(amount / 3)) * 2, m = Math.ceil(n / 2), p = Math.min((W * .8) / n, Math.min(W, H) * .3), x0 = W / 2 - (n * p) / 2, on = lineTrack([[x0 + p / 2, H / 2], [x0 + (n - .5) * p, H / 2]]), pieces = [];
     /* gathers in pairs; an odd one joins the last pair */
-    for (let i = 0; i < n;) { const c = n - i === 3 ? 3 : Math.min(2, n - i), from = i; pieces.push({ n: Array.from({ length: c }, (_, j) => [x0 + (from + j + .5) * p, H / 2]), e: [], beat: pieces.length / m }); i += c; }
+    for (let i = 0; i < n;) { const c = n - i === 3 ? 3 : Math.min(2, n - i), from = i; pieces.push({ n: Array.from({ length: c }, (_, j) => [x0 + (from + j + .5) * p, H / 2]), e: [], beat: pieces.length / m, on, s: Array.from({ length: c }, (_, j) => (from + j) * p) }); i += c; }
     return { p, pieces, wrap: [0, 0] };
   },
   circle({ W, H, amount, nodes }) {
     const m = nodes || Math.max(3, Math.round(amount * .6)), rad = Math.min(W, H) * .32, p = Math.min(rad * .95, 2 * rad * Math.sin(Math.PI / m));
-    return { p, pieces: [{ n: Array.from({ length: m }, (_, i) => { const a = (i / m) * Math.PI * 2 - Math.PI / 2; return [W / 2 + rad * Math.cos(a), H / 2 + rad * Math.sin(a)]; }), e: [], turn: 1 / m }], wrap: [0, 0] };
+    return { p, pieces: [{ n: Array.from({ length: m }, (_, i) => { const a = (i / m) * Math.PI * 2 - Math.PI / 2; return [W / 2 + rad * Math.cos(a), H / 2 + rad * Math.sin(a)]; }), e: [], turn: 1 / m, on: circleTrack(W / 2, H / 2, rad), s: Array.from({ length: m }, (_, i) => ((i / m) * Math.PI * 2 - Math.PI / 2) * rad), cap: rad * .5 }], wrap: [0, 0] };
   },
   repeat({ W, H, amount, shape }) {
     const kinds = shape === 'mixed' ? ['loop', 'chevron', 'bar', 'corner'] : [shape];
@@ -186,7 +187,7 @@ const BUILD = {
   spiral({ W, H, amount, seed }) {
     const R = rng(seed), p = Math.min(W, H) / amount, max = Math.min(W, H) * .43, g = p * 1.55, b = g / (Math.PI * 2), pts = []; let th = 2.6;
     while (b * th < max) { const r = b * th; pts.push([W / 2 + r * Math.cos(th), H / 2 + r * Math.sin(th)]); let lo = 0, hi = 2; const [x, y] = pts.at(-1); for (let k = 0; k < 22; k++) { const m = (lo + hi) / 2, q = b * (th + m); (Math.hypot(W / 2 + q * Math.cos(th + m) - x, H / 2 + q * Math.sin(th + m) - y) < p ? lo = m : hi = m); } th += lo; }
-    const pieces = []; let i = 0; while (i < pts.length) { const m = Math.min(pick(R, [1, 3, 5, 8, 4, 1, 6]), pts.length - i); pieces.push(line(pts.slice(i, i + m))); i += m; }
+    const pieces = [], on = lineTrack(pts); let i = 0; while (i < pts.length) { const m = Math.min(pick(R, [1, 3, 5, 8, 4, 1, 6]), pts.length - i); pieces.push({ ...line(pts.slice(i, i + m)), on, s: on.cum.slice(i, i + m) }); i += m; }
     return { p, pieces, wrap: [0, 0], radial: true, curve: true };
   },
   square({ W, H, amount }) {
@@ -199,9 +200,9 @@ const BUILD = {
     const R = rng(seed), p = Math.min(W, H) / amount, max = Math.min(W, H) * .43, count = Math.max(1, Math.round(max / (p * 1.6))), pieces = [{ n: [[W / 2, H / 2]], e: [] }];
     for (let k = 1; k <= count; k++) {
       const rad = (max * k) / count, m = Math.max(3, Math.floor(Math.PI / Math.asin(Math.min(1, p / 2 / rad)))), a0 = R() * 6, at = i => { const a = a0 + (i / m) * Math.PI * 2; return [W / 2 + rad * Math.cos(a), H / 2 + rad * Math.sin(a)]; };
-      const style = (k + (seed % 3)) % 3;
-      if (style === 0) for (let i = 0; i < m; i++) pieces.push({ n: [at(i)], e: [] });
-      else { let i = 0; while (i < m) { const q = Math.min(pick(R, style === 1 ? [4, 6, 8] : [2, 3, 1, 4]), m - i); pieces.push({ ...line(Array.from({ length: q }, (_, j) => at(i + j))) }); i += q; } }
+      const style = (k + (seed % 3)) % 3, on = circleTrack(W / 2, H / 2, rad, k % 2 ? 1 : -1), s = i => (a0 + (i / m) * Math.PI * 2) * rad;
+      if (style === 0) for (let i = 0; i < m; i++) pieces.push({ n: [at(i)], e: [], on, s: [s(i)], cap: p * .75 });
+      else { let i = 0; while (i < m) { const q = Math.min(pick(R, style === 1 ? [4, 6, 8] : [2, 3, 1, 4]), m - i); pieces.push({ ...line(Array.from({ length: q }, (_, j) => at(i + j))), on, s: Array.from({ length: q }, (_, j) => s(i + j)), cap: p * .75 }); i += q; } }
     }
     return { p, pieces, wrap: [0, 0], radial: true, curve: true };
   },

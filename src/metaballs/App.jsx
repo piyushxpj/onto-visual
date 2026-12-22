@@ -4,7 +4,7 @@ import 'dialkit/styles.css';
 import { motion, AnimatePresence } from 'motion/react';
 import { PATTERNS, FREE } from './patterns';
 import { prepare, draw, framePath, toSVG, usesLinks } from './engine';
-import { COLOURS, DIALS, DOC, HAS_SHAPES, NODES, design, dialConfig, mergeDials, keepMotion, motionsFor, normalise, sizesOf, SPEEDS, surprise, usesSpeedMix } from './settings';
+import { COLOURS, DIALS, DOC, HAS_SHAPES, NODES, design, dialConfig, mergeDials, keepMotion, motionsFor, normalise, sizesOf, SPEEDS, surprise, usesPath, usesSpeedMix } from './settings';
 import { addDot, drawSpots, hasDot, removeDot, spotAt, stroke } from './drawing';
 import { Presets } from '../presets';
 import ExportSheet from './ExportSheet';
@@ -19,7 +19,13 @@ const HELP = {
   breathe: 'The joints get thinner, then thicker, all together.',
   appear: 'Dots pop in, join up, then disappear.',
 };
-const load = () => { try { return normalise(JSON.parse(localStorage.getItem(KEY))); } catch { return normalise(null); } };
+const ON_PATH = {
+  drift: 'Dots travel along the pattern’s own shape, joining and parting on the way.',
+  merge: 'Neighbours slide together along the shape, hold, then part again.',
+  gather: 'Every dot runs along the shape into one big drop, then back.',
+};
+/* the design left open last time picks up Structured; saved presets don't change */
+const load = () => { try { const v = JSON.parse(localStorage.getItem(KEY)); return normalise(v?.doc ? { ...v, doc: { path: 'on', ...v.doc } } : v); } catch { return normalise(null); } };
 const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const seed = () => (Math.random() * 1e9) | 0;
 
@@ -29,7 +35,7 @@ export default function App({ nav }) {
   const memo_ = useRef(start.dials);
   const [look, setLook] = useState(start.dials.look.style), [loose, setLoose] = useState(start.dials.shape.looseness);
   const shapes = HAS_SHAPES.has(doc.pattern), outline = look === 'outline', still = doc.mode === 'static', motionNow = still ? 'still' : doc.motion;
-  const links = usesLinks({ pattern: doc.pattern, motion: motionNow, loose }), mine = doc.pattern === 'own', sizes = sizesOf(doc), mix = sizes === 'random', amount = doc.pattern !== 'duo' && (mine || !doc.nodes), dash = usesSpeedMix(doc.pattern, doc.motion, doc.nodes);
+  const links = usesLinks({ pattern: doc.pattern, motion: motionNow, loose }), mine = doc.pattern === 'own', sizes = sizesOf(doc), mix = sizes === 'random', amount = doc.pattern !== 'duo' && (mine || !doc.nodes), dash = usesSpeedMix(doc.pattern, doc.motion, doc.nodes, doc.path), route = !still && usesPath(doc.pattern, doc.motion);
   const config = useMemo(() => dialConfig({ shapes, outline, motion: motionNow, links, amount, mix, dash }, memo_.current), [shapes, outline, motionNow, links, amount, mix, dash]);
   const dial = useDialKitController('Controls', config, { id: 'metaballs' });
   const dials = mergeDials(memo_.current, dial.values); memo_.current = dials;
@@ -38,7 +44,7 @@ export default function App({ nav }) {
 
   const full = { doc, dials }, key = JSON.stringify(full);
   const d = useMemo(() => design(full), [key]);
-  const g = useMemo(() => prepare(d), [d.pattern, d.shape, d.seed, d.amount, d.format, d.nodes, d.mix, d.own]);
+  const g = useMemo(() => prepare(d), [d.pattern, d.shape, d.seed, d.amount, d.format, d.nodes, d.mix, d.own, d.path]);
   useEffect(() => { try { localStorage.setItem(KEY, key); } catch { /* storage unavailable */ } }, [key]);
 
   /* set everything at once: shown dials now, hidden ones through the memo */
@@ -174,13 +180,14 @@ export default function App({ nav }) {
           {!still && <section className="top">
             <h3>Motion</h3>
             <div className="seg" role="group" aria-label="Motion">
-              {motionsFor(doc.pattern, doc.nodes).map(([k, t]) => (
+              {motionsFor(doc.pattern, doc.nodes, doc.path).map(([k, t]) => (
                 <button key={k} aria-pressed={doc.motion === k} className={doc.motion === k ? 'on' : ''} onClick={() => { go({ motion: k }); if (k !== doc.motion) { u.current = 0; setPlaying(true); } }}>
                   {doc.motion === k && <motion.span layoutId="mb-motion" className="pill" transition={{ type: 'spring', visualDuration: .25, bounce: 0 }} />}<span className="lbl">{t}</span>
                 </button>
               ))}
             </div>
-            <p className="help">{HELP[doc.motion]}</p>
+            {route && <Pick label="How the dots move" id="mb-path" value={doc.path} set={path => go({ path })} list={[['on', 'Structured'], ['free', 'Unstructured']]} />}
+            <p className="help">{(route && doc.path === 'on' ? ON_PATH : HELP)[doc.motion]}</p>
           </section>}
           <section className="top">
             <h3>Colours</h3>

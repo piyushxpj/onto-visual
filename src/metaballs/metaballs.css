@@ -7,6 +7,7 @@
 .mb aside .seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .mb aside .seg button { padding: 0; }
 .mb aside .nodes .seg { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.mb aside .seg[aria-label="How the dots move"] { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 8px; }
 .mb aside .two-up .seg { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .mb .mine { width: 100%; margin-top: var(--space-8); display: flex; align-items: center; justify-content: center; gap: var(--space-6); }
 .mb .mine svg { width: 14px; height: 14px; }

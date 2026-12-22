@@ -2,14 +2,16 @@ import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import FluidNodes from './App';
 import DotField from './dots/App';
+import Metaballs from './metaballs/App';
 
-/* One studio, two tools. The switcher sits where each tool's logo was.
+/* One studio, three tools. The switcher sits where each tool's logo was.
  * Only the active tool is mounted, so the DialKit panel shows one tool's controls at a time;
  * each tool already saves its own work in localStorage, so switching loses nothing but undo history.
- * The URL hash (#fluid-nodes / #dot-field) says which tool is open, so a link can open either. */
+ * The URL hash (#fluid-nodes / #dot-field / #metaballs) says which tool is open, so a link can open either. */
 const TOOLS = [
   { id: 'fluid-nodes', label: 'Fluid nodes', title: 'Shape Studio · Fluid nodes', App: FluidNodes, Icon: FluidMark },
   { id: 'dot-field', label: 'Dot field', title: 'Shape Studio · Dot field', App: DotField, Icon: DotMark },
+  { id: 'metaballs', label: 'Metaballs', title: 'Shape Studio · Metaballs', App: Metaballs, Icon: MetaMark },
 ];
 const KEY = 'studio-tool';
 const valid = id => TOOLS.some(t => t.id === id);
@@ -65,6 +67,13 @@ function FluidMark() {
   return (
     <svg viewBox="0 0 24 16" aria-hidden="true" className="tmark">
       <path fill="currentColor" d="M3 1h7a3 3 0 0 1 3 3v1.2c0 .9.7 1.6 1.6 1.6H21a3 3 0 0 1 0 6h-7a3 3 0 0 1-3-3V9.6c0-.9-.7-1.6-1.6-1.6H3a3 3 0 0 1 0-6z" />
+    </svg>
+  );
+}
+function MetaMark() {
+  return (
+    <svg viewBox="0 0 24 16" aria-hidden="true" className="tmark">
+      <path fill="currentColor" d="M5 1.6a4 4 0 0 1 3.3 1.8 4.4 4.4 0 0 0 7.4 0A4 4 0 1 1 15.7 8a4.4 4.4 0 0 0-7.4 0A4 4 0 1 1 5 1.6z" transform="translate(0 2.4)" />
     </svg>
   );
 }

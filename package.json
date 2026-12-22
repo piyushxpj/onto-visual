@@ -11,6 +11,8 @@
   },
   "dependencies": {
     "dialkit": "1.4.3",
+    "gifenc": "^1.0.3",
+    "mediabunny": "^1.66.8",
     "motion": "15.0.2",
     "paper": "0.12.18",
     "react": "19.3.1",

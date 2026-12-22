@@ -1,11 +1,12 @@
 # Shape Studio
 
-Two small generative tools in one app, both exporting clean vector SVG you can paste straight into Figma.
+Three small generative tools in one app, all exporting clean vector SVG you can paste straight into Figma.
 
 - **Fluid nodes**: blocks joined by smooth, filleted necks into one fluid shape. Use text nodes or shapes only. Patterns: cascade, quote, chain, tree, radial, grid and free. Drag nodes and links, resize any shape, and set each link's route, width, lane or curve.
 - **Dot field**: fields of dots joined by liquid necks (Fluid), perforated grids (Grid) or loose tiles (Separate). Patterns: blobs, rings and spirals, bars, text, shapes, scatter, image and hand-painted, with a short set of controls for spacing, links, size and variation.
+- **Metaballs**: twelve patterns of equal dots joined by fluid necks, with simple dials for fluidity, dot size, amount and links. Six looping motions, exported as GIF or MP4 (rendered frame by frame in the browser), or as PNG and SVG.
 
-Built with React, Vite, [DialKit](https://www.npmjs.com/package/dialkit), Motion and paper.js, styled with the Agentic design system.
+Built with React, Vite, [DialKit](https://www.npmjs.com/package/dialkit), Motion, paper.js, gifenc and Mediabunny, styled with the Agentic design system.
 
 ## Run it
 
@@ -14,12 +15,12 @@ npm install
 npm run dev
 ```
 
-Open `/#fluid-nodes` or `/#dot-field`, or switch with the tabs in the header.
+Open `/#fluid-nodes`, `/#dot-field` or `/#metaballs`, or switch with the tabs in the header.
 
 ## Build
 
 ```bash
-npm run build        # Shape Studio (both tools) → dist/
+npm run build        # Shape Studio (all tools) → dist/
 npm run build:dots   # Dot field on its own → dist-dots/
 ```
 

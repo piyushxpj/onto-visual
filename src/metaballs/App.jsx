@@ -13,6 +13,7 @@ import { prepare, draw, framePath, toSVG, usesLinks } from './engine';
 import { COLOURS, DIALS, DOC, HAS_SHAPES, NODES, design, dialConfig, idleDials, mergeDials, keepMotion, motionsFor, normalise, sizesOf, SPEEDS, surprise, usesPath, usesSpeedMix } from './settings';
 import { addDot, drawSpots, hasDot, removeDot, spotAt, stroke } from './drawing';
 import { Presets } from '../presets';
+import { ColourGrid, ColourSets, TILE } from '../ColourSets';
 import { Choice, CopyButton, Section, STAGE, Studio } from '../ui';
 import ExportSheet from './ExportSheet';
 
@@ -125,6 +126,7 @@ export default function App({ nav }) {
   const copy = async () => { try { await navigator.clipboard.writeText(toSVG(g, d, moving ? u.current : 0)); setCopied('Copied, paste in Figma'); } catch { setCopied('Copy was blocked'); } setTimeout(() => setCopied(''), 1800); };
   const thumb = async () => { const c = document.createElement('canvas'); c.width = 480; c.height = 300; const t = c.getContext('2d'), k = Math.max(480 / g.W, 300 / g.H); t.fillStyle = d.background; t.fillRect(0, 0, 480, 300); const s = document.createElement('canvas'); s.width = Math.round(g.W * k); s.height = Math.round(g.H * k); draw(s.getContext('2d'), s.width, g, d, 0); t.drawImage(s, (480 - s.width) / 2, (300 - s.height) / 2); return c.toDataURL('image/webp', .8); };
   const label = copied || 'Copy SVG for Figma';
+  const paintWith = ([background, pattern]) => dial.setValues({ look: { background, pattern } });
 
   return (
     <Studio nav={nav} scroll
@@ -167,7 +169,8 @@ export default function App({ nav }) {
           <FieldDescription>{(route && doc.path === 'on' ? ON_PATH : HELP)[doc.motion]}</FieldDescription>
         </Section>}
         <Section title="Colours">
-          <ColourGrid value={[d.background, d.color].join().toUpperCase()} onChange={([background, pattern]) => dial.setValues({ look: { background, pattern } })} />
+          <ColourGrid label="Colour pairs" pairs={COLOURS} value={[d.background, d.color]} onChange={paintWith} />
+          <ColourSets value={[d.background, d.color]} onChange={paintWith} />
         </Section>
         <Dials idle={idle} />
         <Presets storeKey="studio-presets-metaballs" tool="metaballs" capture={() => normalise(full)} normalise={normalise} load={apply} thumb={thumb} />
@@ -199,9 +202,6 @@ function Scrub({ to, onChange }) {
 const shown = (config, v) => Object.fromEntries(Object.entries(config).map(([k, f]) => [k, Object.fromEntries(Object.keys(f).map(q => [q, v[k][q]]))]));
 
 const mini = { format: 'square', shape: 'loop', seed: 7, size: 50, fluidity: 45, links: 100, strength: 0, motion: 'still' };
-const CHIP = framePath({ W: 24, H: 24, p: 6.4, pieces: [{ n: [[7.5, 16.5], [12, 12], [16.5, 7.5]], e: [[0, 1], [1, 2]], ph: [0, 0, 0], rnd: [0, 0] }], wrap: [0, 0] }, mini, 0);
-/* a toggle that is a picture: no padding, and a ring when it is the chosen one */
-const TILE = 'h-auto min-w-0 p-0 aria-pressed:bg-transparent aria-pressed:ring-2 aria-pressed:ring-primary';
 const PatternGrid = memo(function PatternGrid({ value, onChange }) {
   const pics = useMemo(() => PATTERNS.map(([id]) => { const q = { ...mini, pattern: id, amount: FREE.has(id) ? (id === 'drops' ? 6 : 9) : ['burst', 'spiral', 'rings', 'square'].includes(id) ? 9 : 8 }; return framePath(prepare(q), q, 0); }), []);
   return (
@@ -214,15 +214,6 @@ const PatternGrid = memo(function PatternGrid({ value, onChange }) {
     </ToggleGroup>
   );
 }, (a, b) => a.value === b.value);
-const ColourGrid = ({ value, onChange }) => (
-  <ToggleGroup aria-label="Colour pairs" value={[value]} onValueChange={([v]) => { const hit = COLOURS.find(c => c.join() === v); if (hit) onChange(hit); }} className="grid w-full grid-cols-10 gap-1.5">
-    {COLOURS.map(([b, p]) => (
-      <ToggleGroupItem key={b + p} value={[b, p].join()} aria-label={`Background ${b}, pattern ${p}`} className={cn(TILE, 'rounded-md')}>
-        <svg viewBox="0 0 24 24" aria-hidden="true" className="size-full rounded-md ring-1 ring-foreground/15"><rect width="24" height="24" fill={b} /><path d={CHIP} fill={p} /></svg>
-      </ToggleGroupItem>
-    ))}
-  </ToggleGroup>
-);
 /* DialKit has no disabled state, so the rows named in `idle` are made inert from outside; folders add their rows again when they open */
 const Dials = memo(function Dials({ idle }) {
   const box = useRef(null);

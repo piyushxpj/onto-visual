@@ -13,6 +13,8 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/in
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
 import { Presets, thumbnail, unflatten } from './presets';
+import { ColourSets } from './ColourSets';
+import { nodeColours } from './colour-sets';
 import { Choice, CodeDialog, CopyButton, Section, STAGE, Studio } from './ui';
 
 /* ─────────────────────────────────────────────────────────
@@ -432,6 +434,9 @@ export default function App({ nav }) {
             <Button variant="outline" size="sm" onClick={() => regen({ morph: true, undoable: true })}>Reset layout</Button>
             <Button variant="outline" size="sm" onClick={() => addLinked(sel?.t === 'n' ? node(sel.id) : null)}>Add node</Button>
           </div>
+        </Section>
+        <Section title="Colours">
+          <ColourSets value={[S.bg, S.fill]} onChange={(pair, set) => dk.setValues({ colour: nodeColours(set, pair, v.colour.style) })} />
         </Section>
         <Presets storeKey="studio-presets-fluid" tool="fluid-nodes" capture={capture} load={loadPreset} thumb={() => thumbnail(svg.current, S.bg)} migrate={migrate} />
         <Dials />

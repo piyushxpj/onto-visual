@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { FieldDescription } from '@/components/ui/field';
 import { Toggle } from '@/components/ui/toggle';
 import { Presets, thumbnail } from '../presets';
+import { ColourSets } from '../ColourSets';
 import { Choice, CodeDialog, CopyButton, Section, STAGE, Studio } from '../ui';
 
 /* ─────────────────────────────────────────────────────────
@@ -268,6 +269,9 @@ export default function App({ nav }) {
             {editCount > 0 && <Button variant="outline" size="sm" onClick={clearEdits}>Clear {editCount} painted</Button>}
             <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
           </div>
+        </Section>
+        <Section title="Colours">
+          <ColourSets value={[C.background, C.dots]} onChange={([background, dots]) => sty.setValues({ colour: { background, dots } })} />
         </Section>
         <Presets storeKey="studio-presets-dots" tool="dot-field" capture={capture} normalise={normalise} load={loadPreset} thumb={() => thumbnail(svg.current, C.background)} />
         <Dials />

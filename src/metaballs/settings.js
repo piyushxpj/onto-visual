@@ -1,5 +1,6 @@
 import { PATTERNS, SHAPES, HAS_SHAPES, FREE } from './patterns';
 import { MOTIONS, FORMATS, hasPath } from './engine';
+import { MAIN_PAIRS } from '../colour-sets';
 
 /* A design = doc (mode, pattern, motion, seed) + dials. Static keeps the chosen motion for later. Looseness belongs to Static and
  * the motion dials to Animate; every other dial always shows, disabled while it would do nothing. */
@@ -85,7 +86,7 @@ export const design = ({ doc, dials: v }) => ({
 });
 
 export function surprise(mode) {
-  const any = l => l[(Math.random() * l.length) | 0], between = (a, b) => Math.round(a + Math.random() * (b - a)), [background, pattern] = any(COLOURS), id = any([...PATTERNS, ['drops'], ['drops']])[0], nodes = any([0, 0, 0, 2, 3, 4]), motion = any([...motionsFor(id, nodes, 'on'), ['drift'], ['merge']])[0];
+  const any = l => l[(Math.random() * l.length) | 0], between = (a, b) => Math.round(a + Math.random() * (b - a)), [background, pattern] = any([...COLOURS, ...MAIN_PAIRS]), id = any([...PATTERNS, ['drops'], ['drops']])[0], nodes = any([0, 0, 0, 2, 3, 4]), motion = any([...motionsFor(id, nodes, 'on'), ['drift'], ['merge']])[0];
   return {
     doc: { mode, pattern: id, motion, path: 'on', seed: (Math.random() * 1e9) | 0, nodes, sizes: any(['auto', 'auto', 'random', 'equal']) },
     dials: {

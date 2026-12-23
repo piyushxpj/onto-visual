@@ -1,22 +1,28 @@
-/* Styles for DialKit's colour picker (see color-picker.js), copied from DialKit 3.0.1's stylesheet
+/* Styles for DialKit's colour picker (see color-picker.js), copied from DialKit 2.3.0's stylesheet
    (MIT, © Josh Puckett). Its full stylesheet would restyle the panel, so only the picker's rules are here. */
 .color-picker { position: fixed; z-index: 10002; width: 280px; }
-.color-picker .dialkit-root { height: auto; max-height: none; overflow: visible; }
+.color-picker .dialkit-root { --dial-row-gap: 6px; height: auto; max-height: none; overflow: visible; }
 
-/* The studio's colours are solid hex, so the gradient, format and opacity rows are left out */
-.color-picker :is(.dialkit-color-mode-row, .dialkit-color-ramp, .dialkit-color-format-row, .dialkit-color-track-row:has(.dialkit-color-opacity)) { display: none; }
-/* the same fonts, shadow and focus ring as the panel */
+/* the same colours, fonts and outlines as the panel */
 .dials .dialkit-color-popover { background: var(--color-bg-secondary); box-shadow: var(--shadow-elevation-4); }
+.dials .dialkit-color-popover :is(.dialkit-color-format-row, .dialkit-color-track-row, .dialkit-color-css-input, .color-picker-dropper) { box-shadow: inset 0 0 0 1px var(--color-border-subtle); }
+.dials .dialkit-color-popover .dialkit-segmented { background: transparent; }
+.dials .dialkit-color-popover .dialkit-segmented-pill { background: var(--color-bg-tertiary); box-shadow: none; }
+.dials .dialkit-color-popover .dialkit-segmented-button { padding: 0 2px; height: 28px; font-family: var(--font-body); font-size: var(--text-tiny); font-weight: var(--weight-regular); letter-spacing: 0; text-transform: none; box-shadow: none; background: transparent; }
 .dials .dialkit-color-track-row { font-family: var(--font-body); font-size: var(--text-tiny); font-weight: var(--weight-regular); }
-.dials .dialkit-color-css-input { font-family: var(--font-label); font-size: var(--text-button); font-weight: 400; letter-spacing: var(--tracking-spacious); text-transform: uppercase; color: var(--color-content-primary); }
-.dials .dialkit-color-plane { border-radius: var(--dial-radius) var(--dial-radius) 0 0; }
+.dials .dialkit-color-css-input { font-family: var(--font-label); font-size: var(--text-button); font-weight: 400; color: var(--color-content-primary); text-overflow: ellipsis; }
+.dials .dialkit-color-css-input:focus-visible { box-shadow: inset 0 0 0 1px var(--color-border-strong); }
+
+/* the formats and, where the browser has one, the eyedropper */
+.color-picker-top .dialkit-color-format-row { flex: 1; min-width: 0; }
+.color-picker-top { display: flex; gap: var(--dial-row-gap); }
+.color-picker .color-picker-dropper { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border-radius: var(--dial-radius); background: var(--dial-surface); color: var(--color-content-secondary); }
+.color-picker .color-picker-dropper:hover:not(:disabled) { color: var(--color-content-primary); }
 
 /* From DialKit */
 .dialkit-color-popover {
-  --dial-color-divider: inset 0 1px color-mix(in srgb, var(--dial-border) 45%, transparent);
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-auto-rows: max-content;
+  gap: var(--dial-row-gap);
   position: fixed;
   margin: 0;
   inset: auto;
@@ -34,10 +40,12 @@
   animation: dialkit-color-enter 0.16s ease-out;
 }
 .dialkit-color-popover *, .dialkit-color-popover *::before, .dialkit-color-popover *::after { box-sizing: border-box; }
-.dialkit-color-plane { position: relative; height: 160px; touch-action: none; cursor: crosshair; user-select: none; }
+.dialkit-color-plane { position: relative; height: 160px; border-radius: var(--dial-radius); touch-action: none; cursor: crosshair; user-select: none; }
 .dialkit-color-canvas { display: block; width: 100%; height: 100%; border-radius: inherit; }
+.dialkit-color-plane::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 10%); pointer-events: none; }
 .dialkit-color-marker { position: absolute; z-index: 1; width: 12px; height: 12px; margin: -6px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 2px 4px rgb(0 0 0 / 30%); pointer-events: none; }
-.dialkit-color-track-row { display: flex; align-items: center; gap: 12px; height: var(--dial-row-height); padding: 0 10px; background: var(--dial-surface); font-size: 13px; font-weight: 500; }
+.dialkit-color-tracks { display: grid; gap: var(--dial-row-gap); }
+.dialkit-color-track-row { display: flex; align-items: center; gap: 12px; height: var(--dial-row-height); padding: 0 12px; border-radius: var(--dial-radius); background: var(--dial-surface); font-size: 13px; font-weight: 500; }
 .dialkit-color-track-row > span { flex: 0 0 52px; color: var(--dial-text-label); }
 .dialkit-color-track {
   -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 100%; padding: 0; margin: 0; border: 0; background: transparent; cursor: pointer; touch-action: none;
@@ -53,19 +61,17 @@
 .dialkit-color-track::-moz-range-track { height: 16px; border: 0; border-radius: 4px; background: var(--dial-color-track-bg); }
 .dialkit-color-track::-webkit-slider-thumb { -webkit-appearance: none; box-sizing: border-box; width: 16px; height: 24px; margin-top: -4px; border-radius: 5px; background: var(--dial-color-thumb-bg); background-clip: padding-box; border: 2px solid white; box-shadow: 0 2px 4px rgb(0 0 0 / 30%); }
 .dialkit-color-track::-moz-range-thumb { box-sizing: border-box; width: 16px; height: 24px; border-radius: 5px; background: var(--dial-color-thumb-bg); background-clip: padding-box; border: 2px solid white; box-shadow: 0 2px 4px rgb(0 0 0 / 30%); }
-.dialkit-color-css-row {
-  display: flex;
-  align-items: center;
-  height: var(--dial-row-height);
-  padding: 0 5px;
-  background: var(--dial-surface);
-  border-radius: 0 0 var(--dial-radius) var(--dial-radius);
-  cursor: text;
-}
-.dialkit-color-css-input { display: block; min-width: 0; width: 100%; height: 26px; padding: 0 5px; border: 0; border-radius: 6px; background: transparent; outline: none; color: var(--dial-text-label); font: 500 13px system-ui; text-overflow: ellipsis; }
+/* The same row, buttons, and pill as Enabled, with no label and equal segments. */
+.dialkit-color-format-row { padding: 2px; }
+.dialkit-color-format-row .dialkit-color-formats { flex: 1; min-width: 0; margin-right: 0; }
+.dialkit-color-formats .dialkit-segmented-pill { left: 2px; width: calc((100% - 4px) / 3); transition: transform 0.2s cubic-bezier(0.25, 1, 0.5, 1); }
+.dialkit-color-format { flex: 1 1 0; min-width: 0; white-space: nowrap; }
+.dialkit-color-format:hover { color: var(--dial-text-primary); }
+.dialkit-color-css-input { display: block; width: 100%; height: var(--dial-row-height); padding: 0 12px; border: 0; border-radius: var(--dial-radius); background: var(--dial-surface); outline: none; color: var(--dial-text-label); font: 500 13px 'Geist Mono', monospace; }
 .dialkit-color-css-input:focus { color: var(--dial-text-focus); }
 .dialkit-color-popover input[aria-invalid="true"], .dialkit-color-value[aria-invalid="true"] { color: #ef7777; }
 @keyframes dialkit-color-enter { from { opacity: 0; transform: translateY(3px) scale(0.98); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .dialkit-color-popover { animation: none; }
+  .dialkit-color-formats .dialkit-segmented-pill { transition: none; }
 }

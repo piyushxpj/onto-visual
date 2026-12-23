@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { DialRoot, useDialKitController } from 'dialkit';
 import 'dialkit/styles.css';
 import * as D from './engine';
+import { svgPaint } from '../colour';
 import { PATTERN_CFG, PCFG, PALETTES, STYLE_CFG, normalise } from './settings';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -214,8 +215,8 @@ export default function App({ nav }) {
   async function buildSVG() {
     const m = Math.round(st.pitch), W = Math.ceil(grid.width + 2 * m), H = Math.ceil(grid.height + 2 * m), ex = v.export;
     const o = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" fill="none">`, `<g id="Dot field">`];
-    if (ex.background) o.push(`<rect id="Background" width="${W}" height="${H}" fill="${C.background}"/>`);
-    const paintAttr = C.style === 'outline' ? `fill="none" stroke="${C.dots}" stroke-width="${C.outlineWidth}" stroke-linejoin="round"` : `fill="${C.dots}"`;
+    if (ex.background) o.push(`<rect id="Background" width="${W}" height="${H}" ${svgPaint('fill', C.background)}/>`);
+    const paintAttr = C.style === 'outline' ? `fill="none" ${svgPaint('stroke', C.dots)} stroke-width="${C.outlineWidth}" stroke-linejoin="round"` : svgPaint('fill', C.dots);
     let d = merged.key === geoKey ? merged.d : null;
     if (d == null) d = await (mergeJob.current?.key === geoKey ? mergeJob.current : runMerge(geo, geoKey)).done;
     o.push(`<path id="Dots" transform="translate(${m} ${m})" fill-rule="evenodd" d="${d} ${geo.holes.join('')}" ${paintAttr}/>`);

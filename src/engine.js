@@ -4,6 +4,7 @@
  * concave corners get the fillet radius, convex ones (elbows) get the elbow radius.
  * The result is one clean path per group, ready to paste into Figma. */
 import paper from 'paper/dist/paper-core';
+import { svgPaint } from './colour';
 
 const P = paper;
 P.setup(new P.Size(1, 1));
@@ -316,9 +317,9 @@ export const textPos = (b, cap) => ({ x: +(b.cx - b.tw / 2).toFixed(2), y: +(b.c
 export function exportSVG(G) {
   const g = build(G), b = bounds(g), m = Math.round(Math.max(40, S.size * 0.8) + (S.style === 'fill' ? 0 : S.stroke));
   const x0 = Math.floor(b.x - m), y0 = Math.floor(b.y - m), W = Math.ceil(b.width + 2 * m), H = Math.ceil(b.height + 2 * m);
-  const attrs = c => { const p = paint(c); return `fill="${p.fill}"` + (p.stroke ? ` stroke="${p.stroke}" stroke-width="${p.strokeWidth}" stroke-linejoin="round"` : ''); };
+  const attrs = c => { const p = paint(c); return svgPaint('fill', p.fill) + (p.stroke ? ` ${svgPaint('stroke', p.stroke)} stroke-width="${p.strokeWidth}" stroke-linejoin="round"` : ''); };
   const o = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" fill="none">`, `<g id="Fluid nodes">`];
-  if (S.showBg) o.push(`<rect id="Background" width="${W}" height="${H}" fill="${S.bg}"/>`);
+  if (S.showBg) o.push(`<rect id="Background" width="${W}" height="${H}" ${svgPaint('fill', S.bg)}/>`);
   const items = g.comps.map(c => { const it = c.item.clone(); it.translate(new P.Point(-x0, -y0)); return { c, d: it.getPathData(null, 2) }; });
   if (S.split || items.length === 1) items.forEach(({ c, d }, i) => o.push(`<path id="Shape ${i + 1}" fill-rule="evenodd" d="${d}" ${attrs(c)}/>`));
   else o.push(`<path id="Shape" fill-rule="evenodd" d="${items.map(x => x.d).join(' ')}" ${attrs({})}/>`);
@@ -326,7 +327,7 @@ export function exportSVG(G) {
     o.push(`<g id="Text">`);
     G.nodes.forEach(n => {
       const p = textPos(g.boxes.get(n.id), g.capH);
-      o.push(`<text x="${+(p.x - x0).toFixed(2)}" y="${+(p.y - y0).toFixed(2)}" font-family="${esc(S.font)}" font-size="${S.size}" font-weight="${S.weight}" letter-spacing="${S.track}" fill="${inkOf(n)}" style="white-space:pre">${esc(label(n.text))}</text>`);
+      o.push(`<text x="${+(p.x - x0).toFixed(2)}" y="${+(p.y - y0).toFixed(2)}" font-family="${esc(S.font)}" font-size="${S.size}" font-weight="${S.weight}" letter-spacing="${S.track}" ${svgPaint('fill', inkOf(n))} style="white-space:pre">${esc(label(n.text))}</text>`);
     });
     o.push(`</g>`);
   }

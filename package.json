@@ -15,7 +15,7 @@
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "dialkit": "1.4.3",
-    "dialkit-picker": "npm:dialkit@3.0.1",
+    "dialkit-picker": "npm:dialkit@2.3.0",
     "gifenc": "^1.0.3",
     "lucide-react": "^1.95.0",
     "mediabunny": "^1.66.8",

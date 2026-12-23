@@ -2,6 +2,7 @@ import { outline, outlineSized } from './geometry.js';
 import { build, rng, FREE, SINGLE } from './patterns.js';
 import { fieldOutline, share } from './field.js';
 import { pieceTracks, toward } from './tracks.js';
+import { svgPaint } from '../colour.js';
 
 /* Everything is a pure function of (design, u), u = place in the loop 0–1, and frame(0) equals frame(1).
  * Preview, GIF, MP4 and SVG all draw from the same path, so what you see is what you export. */
@@ -150,13 +151,13 @@ export function framePath(g, d, u) {
 
 export function draw(ctx, w, g, d, u) {
   const k = w / g.W, path = new Path2D(framePath(g, d, u));
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = d.background; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.fillStyle = d.background; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   ctx.setTransform(k, 0, 0, k, 0, 0);
   if (d.style === 'outline') { ctx.strokeStyle = d.color; ctx.lineWidth = d.line; ctx.lineJoin = 'round'; ctx.stroke(path); }
   else { ctx.fillStyle = d.color; ctx.fill(path); }
 }
 
 export function toSVG(g, d, u) {
-  const paint = d.style === 'outline' ? `fill="none" stroke="${d.color}" stroke-width="${d.line}" stroke-linejoin="round"` : `fill="${d.color}"`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${g.W}" height="${g.H}" viewBox="0 0 ${g.W} ${g.H}" fill="none"><rect id="Background" width="${g.W}" height="${g.H}" fill="${d.background}"/><path id="Pattern" d="${framePath(g, d, u)}" ${paint}/></svg>`;
+  const paint = d.style === 'outline' ? `fill="none" ${svgPaint('stroke', d.color)} stroke-width="${d.line}" stroke-linejoin="round"` : svgPaint('fill', d.color);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${g.W}" height="${g.H}" viewBox="0 0 ${g.W} ${g.H}" fill="none"><rect id="Background" width="${g.W}" height="${g.H}" ${svgPaint('fill', d.background)}/><path id="Pattern" d="${framePath(g, d, u)}" ${paint}/></svg>`;
 }

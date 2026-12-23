@@ -4,12 +4,12 @@ import 'dialkit/styles.css';
 import { motion, AnimatePresence, useReducedMotion, animate } from 'motion/react';
 import { cn } from 'cn';
 import * as E from './engine';
+import { toggleColorPicker } from './color-picker';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { FieldDescription } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
-import { Label } from '@/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
 import { Presets, thumbnail, unflatten } from './presets';
@@ -474,8 +474,8 @@ export default function App({ nav }) {
                     <Num label="W" title="Width" value={selNode.w} auto={selBox?.w} onStart={() => snap(G.current)} onEnd={commit} onChange={x => { if (x == null) delete selNode.w; else selNode.w = Math.max(4, x); G.current.dirty = true; bump(); }} />
                     <Num label="H" title="Height" value={selNode.h} auto={selBox?.h} onStart={() => snap(G.current)} onEnd={commit} onChange={x => { if (x == null) delete selNode.h; else selNode.h = Math.max(4, x); G.current.dirty = true; bump(); }} />
                     <Num label="R" title="Corner radius" value={selNode.r} auto={selBox?.r} onStart={() => snap(G.current)} onEnd={commit} onChange={x => { if (x == null) delete selNode.r; else selNode.r = Math.max(0, x); G.current.dirty = true; bump(); }} />
-                    <Swatch title="Group fill" label="Fill" value={selNode.fill || S.fill} onChange={e => { selNode.fill = e.target.value; G.current.dirty = true; bump(); }} />
-                    {mode === 'text' && <Swatch title="Text colour" label="Text" value={selNode.ink || S.text} onChange={e => { selNode.ink = e.target.value; G.current.dirty = true; bump(); }} />}
+                    <Swatch title="Group fill" label="Fill" value={selNode.fill || S.fill} onPick={x => { selNode.fill = x; G.current.dirty = true; bump(); }} />
+                    {mode === 'text' && <Swatch title="Text colour" label="Text" value={selNode.ink || S.text} onPick={x => { selNode.ink = x; G.current.dirty = true; bump(); }} />}
                     <Button variant="outline" onClick={() => { commit(snap(G.current)); ['fill', 'ink', 'w', 'h', 'r'].forEach(k => delete selNode[k]); bump(); }} title="Back to the global size and colours">Reset</Button>
                     <Button variant="outline" onClick={() => addLinked(selNode)}>Add</Button>
                     <Button variant="destructive" onClick={delSel}>Delete</Button>
@@ -517,7 +517,11 @@ function Num({ label, title, value, auto, onChange, onStart, onEnd }) {
   );
 }
 
-const Swatch = ({ label, title, ...props }) => <Label title={title} className="px-1 text-muted-foreground"><Input type="color" aria-label={title} className="size-8 cursor-pointer p-1" {...props} /><span className="max-[1100px]:hidden">{label}</span></Label>;
+function Swatch({ label, title, value, onPick }) {
+  const now = useRef({}); now.current = { value, onPick }; // the open picker outlives this render
+  const pick = e => toggleColorPicker(e.currentTarget, { label: title, get: () => now.current.value, set: x => now.current.onPick(x) });
+  return <Button variant="ghost" title={title} aria-label={title} className="gap-2 px-1 text-muted-foreground" onClick={pick}><span className="size-5 rounded-sm ring-1 ring-foreground/15" style={{ background: `linear-gradient(${value}, ${value}), repeating-conic-gradient(#ccc 0% 25%, #fff 0% 50%) 0 / 8px 8px` }} /><span className="max-[1100px]:hidden">{label}</span></Button>;
+}
 
 /* The panel subscribes to DialKit itself; memo keeps canvas frames from re-rendering it. */
 const Dials = memo(function Dials() {
